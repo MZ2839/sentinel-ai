@@ -4,11 +4,12 @@ from typing import Annotated
 from uuid import UUID
 
 import structlog
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from sentinel.api.dependencies import SessionDep
+from sentinel.api.dependencies import SessionDep, require
+from sentinel.auth.permissions import Permission
 from sentinel.incidents import service
 from sentinel.incidents.schemas import (
     IncidentCreate,
@@ -26,7 +27,10 @@ log = structlog.get_logger()
 
 
 health = APIRouter(prefix="/health", tags=["health"])
-incidents = APIRouter(prefix="/api/v1", tags=["incidents"])
+incidents = APIRouter(
+    prefix="/api/v1", tags=["incidents"], dependencies=[Depends(require(Permission.VIEW))]
+)
+MANAGE = [Depends(require(Permission.MANAGE_INCIDENTS))]
 
 
 @health.get("/live")
@@ -52,7 +56,12 @@ def list_services(session: SessionDep) -> object:
     return service.list_services(session)
 
 
-@incidents.post("/incidents", response_model=IncidentOut, status_code=status.HTTP_201_CREATED)
+@incidents.post(
+    "/incidents",
+    response_model=IncidentOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=MANAGE,
+)
 def create_incident(session: SessionDep, data: IncidentCreate) -> object:
     return service.create_incident(session, data, Actor.OPERATOR)
 
@@ -68,12 +77,14 @@ def get_incident(session: SessionDep, incident_id: UUID) -> object:
     return service.get_incident(session, incident_id)
 
 
-@incidents.patch("/incidents/{incident_id}", response_model=IncidentOut)
+@incidents.patch("/incidents/{incident_id}", response_model=IncidentOut, dependencies=MANAGE)
 def update_incident(session: SessionDep, incident_id: UUID, data: IncidentUpdate) -> object:
     return service.update_incident(session, incident_id, data, Actor.OPERATOR)
 
 
-@incidents.post("/incidents/{incident_id}/transitions", response_model=IncidentOut)
+@incidents.post(
+    "/incidents/{incident_id}/transitions", response_model=IncidentOut, dependencies=MANAGE
+)
 def transition_incident(session: SessionDep, incident_id: UUID, data: TransitionRequest) -> object:
     return service.transition_incident(
         session, incident_id, data.status, Actor.OPERATOR, data.version, data.note
