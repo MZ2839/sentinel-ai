@@ -28,7 +28,7 @@
 |---|---|
 | WSL 3.0.5, Ubuntu 26.04, Docker Desktop 4.103.0, Git, uv | Working |
 | Test database `sentinel_test` | Created |
-| Docker commands inside Ubuntu | **Off.** Turn on in Docker Desktop: Settings, Resources, WSL integration, Ubuntu. |
+| Docker commands inside Ubuntu | Working. Docker Desktop connects to the default WSL distribution, which is Ubuntu. |
 | Ubuntu password for `sudo` | Not set. From Windows: `wsl -d Ubuntu -u root passwd manue` |
 | Ollama, Node | Not installed. Needed in Phases 3 and 6. |
 
