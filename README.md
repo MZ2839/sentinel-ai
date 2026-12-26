@@ -1,8 +1,85 @@
 # Sentinel AI
 
+[![CI](https://github.com/MZ2839/sentinel-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/MZ2839/sentinel-ai/actions/workflows/ci.yml)
+
 Sentinel AI investigates IT incidents in a small simulated company. It gathers evidence from logs, metrics and runbooks, explains the likely cause with citations, proposes a fix from a fixed list, and acts only after a person approves. It then measures whether the fix worked.
 
-> **Status: early development.** The incident API and the simulated company work. The AI investigation and the web interface are planned and not built yet. See [PROGRESS.md](PROGRESS.md).
+The company, its customers and its faults are simulated. That is deliberate: because every fault is injected, its true cause is known, so the accuracy of each diagnosis can be measured.
+
+## Status
+
+Early development. This table is the honest state of the project, and [PROGRESS.md](PROGRESS.md) has the detail.
+
+| Part | State |
+|---|---|
+| Incident API with enforced state transitions and an append-only timeline | Working |
+| Simulated company with metrics, logs and three reversible faults | Working |
+| Login, evidence collection, AI diagnosis, approval and verified fixes | Next |
+| Evaluation against baselines, with confidence intervals | Planned |
+| Web interface | Planned |
+
+## How it works
+
+Solid lines are built. Dotted lines are planned.
+
+```mermaid
+flowchart LR
+    operator([Operator]) --> api[Incident API]
+    api --> db[(PostgreSQL)]
+
+    subgraph company[Simulated company]
+        customers[Customers] --> parcels[Bookings API]
+        parcels --> queue[(Redis queue)]
+        queue --> worker[Notification worker]
+        injector[Fault injector] --> queue
+    end
+
+    subgraph telemetry[Telemetry]
+        prom[Prometheus]
+        loki[Loki]
+    end
+
+    parcels --> prom
+    worker --> prom
+    parcels --> loki
+    worker --> loki
+
+    investigator[AI investigator] -.-> prom
+    investigator -.-> loki
+    investigator -.->|diagnosis with citations| api
+    api -.->|approved actions only| worker
+```
+
+### One symptom, three causes
+
+In each fault customers see late emails and the queue grows. The investigator has to gather evidence to tell them apart, because the symptom alone is not enough.
+
+| True cause | Worker up? | Emails sent? | Bookings |
+|---|---|---|---|
+| Worker paused | Yes | None | Normal |
+| Malformed message crashes the worker repeatedly | Mostly down | None | Normal |
+| Traffic surge | Yes | Full speed | About 10 times normal |
+
+## Engineering decisions worth a look
+
+| Decision | Where |
+|---|---|
+| State rules name **who** may make each move, so an API client cannot skip approval | [state_machine.py](backend/src/sentinel/incidents/state_machine.py) |
+| Two people editing one incident cannot overwrite each other | [service.py](backend/src/sentinel/incidents/service.py) |
+| A database trigger makes incident timelines append-only | [0001_incidents.py](backend/migrations/versions/0001_incidents.py) |
+| Faults are defined as queries, so tests can check that each one appears, is distinct and resets | [scenarios/](scenarios/README.md) |
+| Tests check that telemetry never reveals the simulation, and that the investigator's network cannot reach the fault injector | [test_live.py](demo/tests/live/test_live.py) |
+| No component can use the Docker socket, including log collection | [compose.demo.yaml](compose.demo.yaml) |
+
+## Tests
+
+| Suite | Tests | Runs in CI |
+|---|---|---|
+| Platform, unit and PostgreSQL integration | 155 | Yes |
+| Simulated company, unit | 24 | Yes |
+| Live faults in the running stack | 5 | No, they take about 3 minutes and run locally |
+
+Both projects are also checked by Ruff and by Pyright in strict mode.
 
 ## Run it
 
