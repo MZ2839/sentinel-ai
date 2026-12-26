@@ -13,8 +13,9 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Part | State |
 |---|---|
 | Incident API with enforced state transitions and an append-only timeline | Working |
+| Login with three roles, and an append-only audit log | Working |
 | Simulated company with metrics, logs and three reversible faults | Working |
-| Login, evidence collection, AI diagnosis, approval and verified fixes | Next |
+| Evidence collection, AI diagnosis, approval and verified fixes | Next |
 | Evaluation against baselines, with confidence intervals | Planned |
 | Web interface | Planned |
 
@@ -64,6 +65,8 @@ In each fault customers see late emails and the queue grows. The investigator ha
 
 | Decision | Where |
 |---|---|
+| A test walks every route in the app, so an endpoint added without protection fails the build | [test_access.py](backend/tests/integration/test_access.py) |
+| Sessions can be ended and roles changed at once, and the database holds only hashes of the tokens | [auth/service.py](backend/src/sentinel/auth/service.py) |
 | State rules name **who** may make each move, so an API client cannot skip approval | [state_machine.py](backend/src/sentinel/incidents/state_machine.py) |
 | Two people editing one incident cannot overwrite each other | [service.py](backend/src/sentinel/incidents/service.py) |
 | A database trigger makes incident timelines append-only | [0001_incidents.py](backend/migrations/versions/0001_incidents.py) |
@@ -75,7 +78,7 @@ In each fault customers see late emails and the queue grows. The investigator ha
 
 | Suite | Tests | Runs in CI |
 |---|---|---|
-| Platform, unit and PostgreSQL integration | 155 | Yes |
+| Platform, unit and PostgreSQL integration | 203 | Yes |
 | Simulated company, unit | 24 | Yes |
 | Live faults in the running stack | 5 | No, they take about 3 minutes and run locally |
 
@@ -90,12 +93,23 @@ cp .env.example .env        # then change the passwords inside
 docker compose up --build --detach --wait
 ```
 
-Open <http://localhost:8000/docs> to try the API. There is no login yet, so it only accepts connections from your own computer.
+There is no public sign-up, so create an account. This asks for a password of at least 12 characters. The roles are `viewer`, `operator` and `approver`.
 
 ```bash
-curl -X POST localhost:8000/api/v1/incidents -H "Content-Type: application/json" \
-  -d '{"title": "Delayed notifications", "description": "No emails since 9 am.", "service": "notifier-worker"}'
+docker compose exec api sentinel-user create --email you@example.com --name "Your Name" --role operator
 ```
+
+Open <http://localhost:8000/docs> and run `POST /api/v1/auth/login`, or use the command line:
+
+```bash
+curl -c cookies.txt localhost:8000/api/v1/auth/login -H "Content-Type: application/json" \
+  -d '{"email": "you@example.com", "password": "<password>"}'
+curl -b cookies.txt localhost:8000/api/v1/incidents -H "Content-Type: application/json" \
+  -d '{"title": "Delayed notifications", "description": "No emails since 9 am.", "service": "notifier-worker"}'
+rm cookies.txt        # anyone with this file can act as you until you sign out
+```
+
+The API only accepts connections from your own computer.
 
 Stop it with `docker compose down`. Adding `--volumes` also erases the data.
 
@@ -144,4 +158,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [PROGRESS.md](PROGRESS.md): what is done and what is next
 - [docs/learning/phase-1.md](docs/learning/phase-1.md): guided tour of the backend, with interview questions
 - [docs/learning/phase-2.md](docs/learning/phase-2.md): guided tour of the simulated company and its faults
+- [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md): guided tour of login and roles
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief

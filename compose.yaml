@@ -19,7 +19,7 @@ services:
     volumes:
       # From version 18 the image keeps data in a subfolder, so the parent is mounted.
       - db-data:/var/lib/postgresql
-    # 127.0.0.1 keeps these ports off the local network. The API has no login yet.
+    # 127.0.0.1 keeps these ports off the local network. Plain HTTP is only safe on one machine.
     ports: ["127.0.0.1:5432:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel"]

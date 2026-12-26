@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 26 December 2026
-**Current phase:** Phases 1 and 2 are complete. Phase 3 is next.
+**Current phase:** Phase 3, the first complete investigation. Step 1 of 5 is finished on the branch `login-and-roles` and waits for its pull request.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -24,7 +24,24 @@
 
 The first three faults are the whole queue-backlog family: worker paused, malformed message, traffic surge.
 
+## Phase 3 steps
+
+The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT_PLAN.md) section 4. None is met yet.
+
+| Step | State |
+|---|---|
+| 1. Login and roles | Tested. See [the guide](docs/learning/phase-3-login.md). |
+| 2. `ops-control`, which can resume the worker | Planned |
+| 3. Evidence from Prometheus, Loki and runbooks | Planned |
+| 4. AI diagnosis with checked citations (needs Ollama) | Planned |
+| 5. Approval, action and measured verification | Planned |
+
 ## Test results
+
+26 December 2026, login and roles:
+
+- 203 platform tests passed: 148 unit and 55 integration. Ruff and Pyright (strict): no errors.
+- Tried by hand in the real container with a temporary database: create an account, sign in, report an incident, sign out. Upgrading a database that already held an incident worked, and that incident shows no reporter.
 
 26 December 2026, simulated company:
 
@@ -54,8 +71,9 @@ The first three faults are the whole queue-backlog family: worker paused, malfor
 
 ## Next steps
 
-1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), and the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md).
-2. Begin Phase 3: the first complete investigation. It starts with login and `ops-control`, which need no model. After that it needs Ollama and one model installed on Windows (7 to 14 GB).
+1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), and disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md).
+2. Open, review and merge the pull request for `login-and-roles`.
+3. Phase 3, step 2: `ops-control`. Ollama and one model (7 to 14 GB) are needed from step 4.
 
 ## Decisions
 
@@ -73,6 +91,12 @@ Changed during Phase 2:
 - `ops-control` moves to Phase 3, where the first approved action uses it.
 - `parcels-web` waits until a fault needs it. Simulated customers call the API directly.
 - Scenario IDs are codes such as `kp-q1`, because names such as `worker_paused` are also valid diagnoses and would confuse the leak test.
+
+Changed during Phase 3:
+
+- Accounts and login live in their own `auth` module and not in `core`, because they have tables and rules of their own.
+- `users` gains a name, so that timelines can show who made a change without showing an email address.
+- `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
 ## Not yet verified
 
