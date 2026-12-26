@@ -6,6 +6,8 @@ x-backend: &backend
   environment:
     SENTINEL_DATABASE_URL: postgresql+psycopg://sentinel:${POSTGRES_PASSWORD:?Copy .env.example to .env first}@db:5432/sentinel
     SENTINEL_LOG_LEVEL: ${SENTINEL_LOG_LEVEL:-INFO}
+    # This file serves plain HTTP to this computer only. Remove the line behind HTTPS.
+    SENTINEL_COOKIE_SECURE: "false"
 
 services:
   db:

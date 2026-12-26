@@ -15,6 +15,9 @@ dependencies = [
     "uvicorn>=0.30",
 ]
 
+[project.scripts]
+sentinel-user = "sentinel.auth.cli:run"
+
 [dependency-groups]
 dev = [
     "httpx2",

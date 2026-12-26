@@ -11,7 +11,7 @@ auth = APIRouter(prefix="/api/v1/auth", tags=["login"])
 
 @auth.post("/login", response_model=UserOut)
 def log_in(request: Request, response: Response, session: SessionDep, data: LoginRequest) -> object:
-    user, token = service.log_in(session, data.email, data.password.get_secret_value())
+    user, token = service.log_in(session, data)
     response.set_cookie(
         SESSION_COOKIE,
         token,

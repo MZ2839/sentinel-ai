@@ -2,12 +2,14 @@ from collections.abc import Iterator
 from datetime import timedelta
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from sentinel.auth import service
 from sentinel.auth.models import User, UserSession
 from sentinel.auth.permissions import Role
+from sentinel.auth.schemas import LoginRequest, UserCreate
 from sentinel.core.audit import AuditEntry
 from sentinel.core.db import utc_now
 from sentinel.core.errors import ConflictError, NotSignedInError, TooManyAttemptsError
@@ -24,9 +26,19 @@ def session(session_factory: sessionmaker[Session]) -> Iterator[Session]:
         yield session
 
 
+def create_user(session: Session, email: str = EMAIL) -> User:
+    data = UserCreate(email=email, name="Sam", role=Role.OPERATOR, password=SecretStr(PASSWORD))
+    return service.create_user(session, data)
+
+
+def log_in(session: Session, email: str = EMAIL, password: str = PASSWORD) -> str:
+    _, token = service.log_in(session, LoginRequest(email=email, password=SecretStr(password)))
+    return token
+
+
 @pytest.fixture
 def user(session: Session) -> User:
-    return service.create_user(session, EMAIL, "Sam", Role.OPERATOR, PASSWORD)
+    return create_user(session)
 
 
 def actions(session: Session) -> list[str]:
@@ -36,11 +48,11 @@ def actions(session: Session) -> list[str]:
 def fail_to_log_in(session: Session, times: int, email: str = EMAIL) -> None:
     for _ in range(times):
         with pytest.raises(NotSignedInError, match="email or password is wrong"):
-            service.log_in(session, email, "wrong")
+            log_in(session, email, "wrong")
 
 
 def test_login_and_logout(session: Session, user: User) -> None:
-    _, token = service.log_in(session, "  SAM@Example.com ", PASSWORD)
+    token = log_in(session, "  SAM@Example.com ")
     assert service.find_user(session, token).id == user.id
 
     service.log_out(session, token)
@@ -52,7 +64,7 @@ def test_login_and_logout(session: Session, user: User) -> None:
 
 @pytest.mark.usefixtures("user")
 def test_the_token_itself_is_not_stored(session: Session) -> None:
-    _, token = service.log_in(session, EMAIL, PASSWORD)
+    token = log_in(session)
     stored = session.scalars(select(UserSession.token_hash)).one()
     assert stored != token
     with pytest.raises(NotSignedInError):
@@ -68,18 +80,18 @@ def test_invalid_tokens_are_refused(session: Session, token: str | None) -> None
 
 @pytest.mark.usefixtures("user")
 def test_sessions_expire_and_are_cleaned_up(session: Session) -> None:
-    _, token = service.log_in(session, EMAIL, PASSWORD)
+    token = log_in(session)
     session.execute(update(UserSession).values(expires_at=utc_now()))
     session.commit()
     with pytest.raises(NotSignedInError):
         service.find_user(session, token)
 
-    service.log_in(session, EMAIL, PASSWORD)
+    log_in(session)
     assert len(session.scalars(select(UserSession)).all()) == 1
 
 
 def test_a_role_change_applies_to_people_already_signed_in(session: Session, user: User) -> None:
-    _, token = service.log_in(session, EMAIL, PASSWORD)
+    token = log_in(session)
     session.execute(update(User).values(role=Role.VIEWER))
     session.commit()
     session.expire_all()
@@ -93,32 +105,32 @@ def test_repeated_failures_are_blocked_whether_or_not_the_account_exists(
 ) -> None:
     fail_to_log_in(session, service.MAX_FAILED_LOGINS, email)
     with pytest.raises(TooManyAttemptsError):
-        service.log_in(session, email, PASSWORD)  # even with the right password
+        log_in(session, email)  # even with the right password
 
 
 @pytest.mark.usefixtures("user")
 def test_blocking_one_person_does_not_block_another(session: Session) -> None:
-    service.create_user(session, "alex@example.com", "Alex", Role.VIEWER, PASSWORD)
+    create_user(session, "alex@example.com")
     fail_to_log_in(session, service.MAX_FAILED_LOGINS)
-    service.log_in(session, "alex@example.com", PASSWORD)
+    log_in(session, "alex@example.com")
 
 
 @pytest.mark.usefixtures("user")
 def test_the_block_ends_by_itself(session: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     fail_to_log_in(session, service.MAX_FAILED_LOGINS)
     monkeypatch.setattr(service, "FAILED_LOGIN_WINDOW", timedelta(0))
-    service.log_in(session, EMAIL, PASSWORD)
+    log_in(session)
 
 
 @pytest.mark.usefixtures("user")
 def test_a_successful_login_clears_earlier_failures(session: Session) -> None:
     for _ in range(2):
         fail_to_log_in(session, service.MAX_FAILED_LOGINS - 1)
-        service.log_in(session, EMAIL, PASSWORD)
+        log_in(session)
 
 
 @pytest.mark.usefixtures("user")
 def test_one_account_per_email(session: Session) -> None:
     with pytest.raises(ConflictError):
-        service.create_user(session, "Sam@Example.com", "Other Sam", Role.APPROVER, PASSWORD)
+        create_user(session, "Sam@Example.com")
     assert actions(session) == ["user_created"]  # the failed attempt left nothing behind

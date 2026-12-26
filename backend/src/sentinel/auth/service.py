@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from sentinel.auth.models import User, UserSession
 from sentinel.auth.passwords import hash_password, verify_password
-from sentinel.auth.permissions import Role
+from sentinel.auth.schemas import LoginRequest, UserCreate
 from sentinel.core.audit import AuditAction, AuditEntry, record
 from sentinel.core.db import utc_now
 from sentinel.core.errors import ConflictError, NotSignedInError, TooManyAttemptsError
@@ -20,26 +20,31 @@ MAX_FAILED_LOGINS = 5
 FAILED_LOGIN_WINDOW = timedelta(minutes=15)
 
 
-def create_user(session: Session, email: str, name: str, role: Role, password: str) -> User:
-    email = _normalise(email)
-    user = User(email=email, name=name.strip(), role=role, password_hash=hash_password(password))
+def create_user(session: Session, data: UserCreate) -> User:
+    user = User(
+        email=data.email,
+        name=data.name,
+        role=data.role,
+        password_hash=hash_password(data.password.get_secret_value()),
+    )
     session.add(user)
-    record(session, AuditAction.USER_CREATED, "user", email, role=role)
+    record(session, AuditAction.USER_CREATED, "user", data.email, role=data.role)
     try:
         session.commit()
     except IntegrityError as error:
         session.rollback()
-        raise ConflictError(f"There is already an account for {email}.") from error
+        raise ConflictError(f"There is already an account for {data.email}.") from error
     return user
 
 
-def log_in(session: Session, email: str, password: str) -> tuple[User, str]:
+def log_in(session: Session, data: LoginRequest) -> tuple[User, str]:
     """Return the user and a new session token. The token is not stored and cannot be recovered."""
-    email = _normalise(email)
+    email = data.email
     if _recent_failures(session, email) >= MAX_FAILED_LOGINS:
         raise TooManyAttemptsError("Too many failed logins. Wait 15 minutes and try again.")
 
     user = session.scalar(select(User).where(User.email == email))
+    password = data.password.get_secret_value()
     if not verify_password(password, user.password_hash if user else None) or user is None:
         record(session, AuditAction.LOGIN_FAILED, "user", email)
         session.commit()
@@ -96,10 +101,6 @@ def _recent_failures(session: Session, email: str) -> int:
         AuditEntry.id > last_success,
     )
     return session.scalar(failures) or 0
-
-
-def _normalise(email: str) -> str:
-    return email.strip().lower()
 
 
 def _hash(token: str) -> str:
