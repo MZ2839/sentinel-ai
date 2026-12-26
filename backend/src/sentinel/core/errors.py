@@ -17,3 +17,19 @@ class InvalidTransitionError(SentinelError):
 
 class VersionConflictError(SentinelError):
     code = "version_conflict"
+
+
+class ConflictError(SentinelError):
+    code = "conflict"
+
+
+class NotSignedInError(SentinelError):
+    code = "not_signed_in"
+
+
+class PermissionDeniedError(SentinelError):
+    code = "permission_denied"
+
+
+class TooManyAttemptsError(SentinelError):
+    code = "too_many_attempts"
