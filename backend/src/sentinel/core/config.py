@@ -13,5 +13,7 @@ class Settings(BaseSettings):
 
     # SecretStr keeps the password out of logs and error messages.
     database_url: SecretStr
+    # Browsers then send the login cookie over HTTPS only. Turn it off for plain HTTP on localhost.
+    cookie_secure: bool = True
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "console"] = "json"

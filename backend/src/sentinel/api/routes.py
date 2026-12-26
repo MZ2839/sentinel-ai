@@ -1,15 +1,14 @@
 """HTTP routes. They translate between HTTP and the incident service and hold no rules."""
 
-from collections.abc import Iterator
 from typing import Annotated
 from uuid import UUID
 
 import structlog
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Query, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
 
+from sentinel.api.dependencies import SessionDep
 from sentinel.incidents import service
 from sentinel.incidents.schemas import (
     IncidentCreate,
@@ -25,13 +24,6 @@ from sentinel.incidents.state_machine import Actor
 
 log = structlog.get_logger()
 
-
-def get_session(request: Request) -> Iterator[Session]:
-    with request.app.state.session_factory() as session:
-        yield session
-
-
-SessionDep = Annotated[Session, Depends(get_session)]
 
 health = APIRouter(prefix="/health", tags=["health"])
 incidents = APIRouter(prefix="/api/v1", tags=["incidents"])
