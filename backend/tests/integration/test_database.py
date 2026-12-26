@@ -7,25 +7,36 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from sentinel.auth.models import User
+from sentinel.auth.permissions import Role
 from sentinel.core.audit import AuditAction, record
 from sentinel.core.errors import VersionConflictError
 from sentinel.incidents.models import Incident
 from sentinel.incidents.schemas import IncidentCreate
 from sentinel.incidents.service import create_incident, list_events, transition_incident
-from sentinel.incidents.state_machine import Actor, IncidentStatus
+from sentinel.incidents.state_machine import SYSTEM, Caller, IncidentStatus
 
 pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
-def incident(session_factory: sessionmaker[Session]) -> Incident:
+def person(session_factory: sessionmaker[Session]) -> Caller:
+    with session_factory.begin() as session:
+        user = User(email="sam@example.com", name="Sam", role=Role.OPERATOR, password_hash="x")  # noqa: S106
+        session.add(user)
+        session.flush()
+        return Caller.person(user.id)
+
+
+@pytest.fixture
+def incident(session_factory: sessionmaker[Session], person: Caller) -> Incident:
     with session_factory() as session:
         data = IncidentCreate(title="Slow API", description="Timeouts")
-        return create_incident(session, data, Actor.OPERATOR)
+        return create_incident(session, data, person)
 
 
 def test_simultaneous_changes_cannot_overwrite_each_other(
-    session_factory: sessionmaker[Session], incident: Incident
+    session_factory: sessionmaker[Session], incident: Incident, person: Caller
 ) -> None:
     with session_factory() as first, session_factory() as second:
         # Both requests read version 1 before either one saves.
@@ -33,11 +44,11 @@ def test_simultaneous_changes_cannot_overwrite_each_other(
         second.get(Incident, incident.id)
 
         transition_incident(
-            first, incident.id, IncidentStatus.INVESTIGATING, Actor.OPERATOR, incident.version
+            first, incident.id, IncidentStatus.INVESTIGATING, person, incident.version
         )
         with pytest.raises(VersionConflictError):
             transition_incident(
-                second, incident.id, IncidentStatus.CLOSED, Actor.OPERATOR, incident.version
+                second, incident.id, IncidentStatus.CLOSED, person, incident.version
             )
 
     with session_factory() as session:
@@ -54,6 +65,30 @@ def test_simultaneous_changes_cannot_overwrite_each_other(
 def test_timeline_is_append_only(engine: Engine, statement: str) -> None:
     with pytest.raises(DBAPIError, match="append-only"), engine.begin() as connection:
         connection.execute(text(statement))
+
+
+def test_the_timeline_separates_people_from_the_system(
+    engine: Engine, session_factory: sessionmaker[Session], incident: Incident, person: Caller
+) -> None:
+    with session_factory() as session:
+        transition_incident(
+            session, incident.id, IncidentStatus.INVESTIGATING, SYSTEM, incident.version
+        )
+        events = list_events(session, incident.id)
+        assert [(e.actor, e.user_id) for e in events] == [
+            ("operator", person.user_id),
+            ("system", None),
+        ]
+
+    statement = text(
+        "INSERT INTO incident_events (incident_id, event_type, actor, user_id, payload, created_at)"
+        " VALUES (:incident, 'updated', 'system', :user, '{}', now())"
+    )
+    with (
+        pytest.raises(IntegrityError, match="system_has_no_user"),
+        engine.begin() as connection,
+    ):
+        connection.execute(statement, {"incident": incident.id, "user": person.user_id})
 
 
 @pytest.mark.usefixtures("incident")

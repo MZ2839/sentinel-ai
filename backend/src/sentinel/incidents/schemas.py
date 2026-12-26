@@ -74,6 +74,13 @@ class ServiceOut(_Response):
     name: str
 
 
+class PersonOut(_Response):
+    """Names only. Email addresses are not needed to read a timeline."""
+
+    id: UUID
+    name: str
+
+
 class IncidentOut(_Response):
     id: UUID
     reference: str
@@ -83,6 +90,7 @@ class IncidentOut(_Response):
     status: IncidentStatus
     category: Category | None
     service: ServiceOut | None
+    reporter: PersonOut | None
     version: int
     opened_at: datetime
     updated_at: datetime
@@ -102,5 +110,6 @@ class IncidentEventOut(_Response):
     id: int
     event_type: EventType
     actor: Actor
+    user: PersonOut | None
     payload: dict[str, Any]
     created_at: datetime

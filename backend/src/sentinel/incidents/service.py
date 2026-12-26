@@ -16,7 +16,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from sentinel.core.errors import NotFoundError, VersionConflictError
 from sentinel.incidents.models import EventType, Incident, IncidentEvent, MonitoredService
 from sentinel.incidents.schemas import IncidentCreate, IncidentQuery, IncidentSort, IncidentUpdate
-from sentinel.incidents.state_machine import Actor, IncidentStatus, ensure_transition
+from sentinel.incidents.state_machine import Caller, IncidentStatus, ensure_transition
 
 _ORDERINGS = {
     IncidentSort.NEWEST: (Incident.opened_at.desc(), Incident.number.desc()),
@@ -29,17 +29,18 @@ def list_services(session: Session) -> Sequence[MonitoredService]:
     return session.scalars(select(MonitoredService).order_by(MonitoredService.slug)).all()
 
 
-def create_incident(session: Session, data: IncidentCreate, actor: Actor) -> Incident:
+def create_incident(session: Session, data: IncidentCreate, caller: Caller) -> Incident:
     incident = Incident(
         title=data.title,
         description=data.description,
         severity=data.severity,
         category=data.category,
         service=_find_service(session, data.service),
+        reported_by=caller.user_id,
     )
     session.add(incident)
     session.flush()  # assigns the ID that the event needs
-    _record(session, incident, EventType.CREATED, actor, {"severity": data.severity})
+    _record(session, incident, EventType.CREATED, caller, {"severity": data.severity})
     _commit(session)
     return incident
 
@@ -84,7 +85,7 @@ def list_events(session: Session, incident_id: UUID) -> Sequence[IncidentEvent]:
 
 
 def update_incident(
-    session: Session, incident_id: UUID, data: IncidentUpdate, actor: Actor
+    session: Session, incident_id: UUID, data: IncidentUpdate, caller: Caller
 ) -> Incident:
     incident = get_incident(session, incident_id)
     _check_version(incident, data.version)
@@ -103,7 +104,7 @@ def update_incident(
             incident.service = _find_service(session, data.service)
 
     if changes:
-        _record(session, incident, EventType.UPDATED, actor, {"changes": changes})
+        _record(session, incident, EventType.UPDATED, caller, {"changes": changes})
         _commit(session)
     return incident
 
@@ -112,13 +113,13 @@ def transition_incident(
     session: Session,
     incident_id: UUID,
     target: IncidentStatus,
-    actor: Actor,
+    caller: Caller,
     expected_version: int,
     note: str | None = None,
 ) -> Incident:
     incident = get_incident(session, incident_id)
     _check_version(incident, expected_version)
-    ensure_transition(incident.status, target, actor)
+    ensure_transition(incident.status, target, caller.actor)
 
     previous = incident.status
     incident.status = target
@@ -130,7 +131,7 @@ def transition_incident(
         incident.resolved_at = None  # reopened
 
     payload = {"from": previous, "to": target, "note": note}
-    _record(session, incident, EventType.STATUS_CHANGED, actor, payload)
+    _record(session, incident, EventType.STATUS_CHANGED, caller, payload)
     _commit(session)
     return incident
 
@@ -156,11 +157,17 @@ def _record(
     session: Session,
     incident: Incident,
     event_type: EventType,
-    actor: Actor,
+    caller: Caller,
     payload: dict[str, Any],
 ) -> None:
     session.add(
-        IncidentEvent(incident_id=incident.id, event_type=event_type, actor=actor, payload=payload)
+        IncidentEvent(
+            incident_id=incident.id,
+            event_type=event_type,
+            actor=caller.actor,
+            user_id=caller.user_id,
+            payload=payload,
+        )
     )
 
 

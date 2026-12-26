@@ -5,10 +5,20 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Index, String, Text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    String,
+    Text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from sentinel.auth.models import User
 from sentinel.core.db import Base, text_enum, utc_now
 from sentinel.incidents.state_machine import Actor, IncidentStatus, allowed_transitions
 
@@ -61,6 +71,8 @@ class Incident(Base):
     service_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("services.id", ondelete="RESTRICT"), index=True
     )
+    # Empty for incidents reported by the system, or before login existed.
+    reported_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     version: Mapped[int] = mapped_column()
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
@@ -70,6 +82,7 @@ class Incident(Base):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     service: Mapped[MonitoredService | None] = relationship(lazy="joined")
+    reporter: Mapped[User | None] = relationship(lazy="joined")
 
     # Optimistic locking: every UPDATE includes "WHERE version = <the one we read>" and
     # increments it. If someone else saved first, no row matches and SQLAlchemy raises.
@@ -89,11 +102,17 @@ class IncidentEvent(Base):
     """One entry in an incident's timeline. A database trigger blocks changes and deletion."""
 
     __tablename__ = "incident_events"
-    __table_args__ = (Index(None, "incident_id", "id"),)
+    __table_args__ = (
+        Index(None, "incident_id", "id"),
+        CheckConstraint("user_id IS NULL OR actor = 'operator'", name="system_has_no_user"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     incident_id: Mapped[UUID] = mapped_column(ForeignKey("incidents.id", ondelete="RESTRICT"))
     event_type: Mapped[EventType] = mapped_column(text_enum(EventType, "event_type"))
     actor: Mapped[Actor] = mapped_column(text_enum(Actor, "actor"))
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    user: Mapped[User | None] = relationship(lazy="joined")
