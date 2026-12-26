@@ -1,0 +1,539 @@
+# Sentinel AI: Architecture
+
+**Status:** Accepted. Only the incident API and its tables (Phase 1) are built. [PROGRESS.md](PROGRESS.md) has the current state.
+**Last updated:** 26 December 2026
+**Companion document:** [PROJECT_PLAN.md](PROJECT_PLAN.md) covers scope, schedule and costs.
+
+## 1. Design principles
+
+1. **The model proposes, the backend decides.** Model output is untrusted input. It is validated before it affects anything.
+2. **Use a model only where judgement is needed.** Queries, arithmetic, permissions and verification are ordinary code.
+3. **Every claim points to stored evidence.** A diagnosis without citations is treated as a failure.
+4. **The investigator never sees the answer.** Scenario definitions live outside everything the AI can reach.
+5. **Live and recorded evidence are interchangeable.** The same workflow runs against real containers or a saved recording.
+
+## 2. System overview
+
+One backend codebase runs as two processes: a web API and a background worker. This is a modular monolith. The demonstration company is a separate set of containers on its own network.
+
+```mermaid
+flowchart LR
+    operator([Operator]) --> spa[React app]
+    spa -->|REST and SSE| api
+
+    subgraph platform[Sentinel platform]
+        api[FastAPI app]
+        worker[Background worker]
+        db[(PostgreSQL and pgvector)]
+        api --> db
+        worker --> db
+    end
+
+    subgraph models[Model providers]
+        ollama[Ollama on host GPU]
+        cloud[Cloud provider]
+    end
+
+    worker --> ollama
+    worker -.->|only when enabled| cloud
+
+    subgraph demo[Demo company]
+        web[parcels-web] --> papi[parcels-api]
+        papi --> pdb[(parcels-db)]
+        papi --> redis[(Redis)]
+        redis --> notifier[notifier-worker]
+        control[ops-control]
+        faults[fault-injector]
+    end
+
+    subgraph telemetry[Telemetry]
+        prom[Prometheus]
+        loki[Loki]
+    end
+
+    papi -.-> prom
+    notifier -.-> prom
+    papi -.-> loki
+    notifier -.-> loki
+    worker -->|read only| prom
+    worker -->|read only| loki
+    worker -->|approved actions only| control
+    api -->|simulation lab only| faults
+```
+
+The demo company is a fictional parcel service, "Kookaburra Parcels". Customers book parcels through the API, which queues notification messages for a worker to send.
+
+**No component has access to the Docker daemon.** `ops-control` offers a few fixed endpoints, such as resuming the worker. To restart a service, it asks the service to exit and Docker's restart policy brings it back. `fault-injector` is separate and has different credentials, so the path that repairs things cannot break them.
+
+## 3. Investigation workflow
+
+```mermaid
+sequenceDiagram
+    actor Op as Operator
+    participant API as FastAPI
+    participant DB as PostgreSQL
+    participant W as Worker
+    participant T as Prometheus, Loki, runbooks
+    participant M as Model
+    participant C as ops-control
+
+    Op->>API: Report delayed notifications
+    API->>DB: Create incident and queue job
+    W->>M: Classify and plan evidence
+    W->>T: Collect metrics, logs, runbooks
+    W->>DB: Store evidence
+    W->>M: Rank causes, citing evidence
+    opt Evidence is insufficient, at most 2 rounds
+        W->>T: Collect requested evidence
+        W->>M: Rank again
+    end
+    W->>W: Check citations and allowlist
+    W->>DB: Store diagnosis and proposed action
+    API-->>Op: Live progress
+    Op->>API: Approve this exact action
+    API->>DB: Record approval and queue execution
+    W->>DB: Recheck approval, hash and expiry
+    W->>C: Resume worker
+    W->>T: Measure queue depth over time
+    W->>DB: Record verification and report
+```
+
+**Limits.** These starting values will be tuned from measurements. Reaching any of them ends the investigation as inconclusive and escalates it.
+
+| Limit | Starting value |
+|---|---|
+| Total time | 180 seconds |
+| Tool calls | 15 |
+| Model calls | 10 |
+| Extra evidence rounds | 2 |
+| Retries per model call | 2 |
+| Total tokens | 60,000 |
+| Estimated cost | US$0.25 |
+
+**Escalation is decided by rules, not by the model's stated confidence**, which is unreliable. The workflow escalates when the leading cause is `unknown`, when it lacks support from at least two independent sources (for example, a metric and a log), or when no permitted action applies.
+
+**Citation checking is ordinary code.** Each cited evidence ID must exist in this investigation, and any quotation must appear in that evidence. This catches invented evidence. It does not catch a real quotation that is misinterpreted, which evaluation has to measure.
+
+## 4. Which components need AI?
+
+The brief lists nine possible agents. None needs to be an autonomous agent.
+
+| Component | Implementation | Uses a model? |
+|---|---|---|
+| Orchestrator | LangGraph workflow with fixed steps | No |
+| Classification | One structured call: category, service, severity suggestion | Yes |
+| Log analysis | Query, group similar lines, count, keep examples | No |
+| Metrics analysis | Query, compare with a baseline period, flag deviations | No |
+| Knowledge retrieval | Search service | Embeddings only |
+| Root cause analysis | Structured call that ranks causes from a fixed list with citations | Yes, the central step |
+| Remediation planning | Selects from the permitted actions, then validated | Yes |
+| Verification | Measured conditions for each action | **Never** |
+| Report | Template filled from stored records, with a short written summary | Summary only |
+
+Causes come from a list of about 20, far more than the faults that exist, plus `unknown`. This lets code score accuracy exactly. It also makes the task easier than open-ended diagnosis, which must be stated with the results.
+
+A multi-agent version can be tested later as an experiment. It would need to beat this workflow on the same cases to be adopted.
+
+## 5. Incident states
+
+```mermaid
+stateDiagram-v2
+    [*] --> Open
+    Open --> Investigating
+    Open --> Escalated
+    Open --> Closed: duplicate or invalid
+    Investigating --> AwaitingApproval: action proposed
+    Investigating --> Resolved: human confirms no action needed
+    Investigating --> Escalated: inconclusive
+    AwaitingApproval --> Remediating: approved
+    AwaitingApproval --> Investigating: rejected or expired
+    AwaitingApproval --> Escalated
+    Remediating --> Verifying: action completed
+    Remediating --> Escalated: action failed
+    Verifying --> Resolved: checks passed
+    Verifying --> Escalated: checks failed
+    Escalated --> Investigating
+    Escalated --> Resolved: human resolves
+    Resolved --> Closed
+    Resolved --> Investigating: reopened
+    Closed --> [*]
+```
+
+Transitions are defined in one table in code and enforced by the incident service. The table also names who may make each move. Steps that depend on an approval or a measurement, such as Awaiting Approval to Remediating, are reserved for the system, so an API client cannot skip them. Each change also checks a version number, so two people acting at once cannot overwrite each other.
+
+## 6. Remediation and approval
+
+An action moves through four separate records: **recommended, approved, executed, verified**. None implies the next.
+
+1. The model picks an action key and parameters. The backend validates both against the catalogue.
+2. The backend stores the request with an expiry time and a SHA-256 hash of the incident, action, target, parameters and expiry.
+3. The approver sees exactly those values. The approval records the hash.
+4. Before executing, the worker recalculates the hash and checks the approval, expiry, role and that it has not already run.
+5. Verification reads Prometheus directly. It does not trust the action's own success message.
+
+| Permitted action | Verified by |
+|---|---|
+| `resume_worker` | Queue depth falling across several readings and jobs completing |
+| `restart_service` | Healthy status and no further restarts |
+| `quarantine_message` | Worker stays up and the queue drains |
+| `restore_config` | Error rate back under its threshold |
+| `clear_test_cache` | Cache reachable and hit rate recovering |
+| `run_health_check` | Read-only, so nothing to verify |
+
+## 7. Technology stack
+
+Versions were read from the package registries on 26 December 2026. Exact versions will be pinned in lock files when each is installed.
+
+### Needed for v1
+
+| Technology | Purpose here | Alternatives | Why this one | Limits and scaling | From |
+|---|---|---|---|---|---|
+| **Python 3.13** | Backend language | 3.14, 3.15 | Newest version every planned library declares support for | Upgrade when LangGraph lists 3.14 | Phase 1 |
+| **uv** 0.14 | Python versions, packages, lock file | Poetry, pip-tools | Fast, already installed, handles all three | Young tool, but uses standard `pyproject.toml` | Phase 1 |
+| **FastAPI** 0.168 | HTTP API, validation, API docs | Django, Litestar | Typed, common in AI roles, small | No built-in admin or login. Scales by adding processes. | Phase 1 |
+| **SQLAlchemy** 2.1, **Alembic** 1.20 | Database access and migrations | SQLModel, raw SQL | Mature, with full control of transactions | Learning curve. Used synchronously for simplicity. | Phase 1 |
+| **PostgreSQL 18** | All platform data | MySQL, SQLite | Relational data, JSON, text search, vectors and queueing in one place | 19.0 is brand new, so stay on 18. Scales with larger instances and read replicas. | Phase 1 |
+| **Procrastinate** 3.12 | Background jobs stored in PostgreSQL | Celery, ARQ, Dramatiq | Survives restarts, needs no extra server, and jobs commit with the data they relate to | Suits hundreds of jobs a second, not many thousands | Phase 3 |
+| **Prometheus** | Metrics store and queries | InfluxDB, CloudWatch | Industry standard, realistic for operations work | Single node | Phase 2 |
+| **Loki and Alloy** | Log store and collection | OpenSearch, files | Light, with label-based queries. Alloy replaces Promtail, which reached end of life in March 2026. | Weak at full-text search over huge volumes | Phase 2 |
+| **LangGraph** 1.3 | Runs the investigation steps | Plain Python, Temporal, Pydantic AI | See below | Fast-changing API | Phase 3 |
+| **Ollama** | Local model server | llama.cpp, vLLM, LM Studio | Simple on Windows and Mac, supports schema-constrained output | One user at a time in practice. vLLM is better for concurrency. | Phase 3 |
+| **pgvector** 1.0 | Vector search | Qdrant, Chroma | No second database to keep in step | Standard vectors index up to 2,000 dimensions. Consider Qdrant at millions of chunks. | Phase 4 |
+| **React** 19, **Vite** 8, **TypeScript**, **Tailwind** 4, **shadcn/ui**, **Recharts** | Web interface | Next.js, Vue | See below | No server rendering | Phase 6 |
+| **Pytest, Ruff, Pyright, Vitest, Playwright, GitHub Actions** | Tests and quality checks | mypy, Jest, Cypress | Standard and fast | | Phase 1, 6 |
+
+### Two choices that need explaining
+
+**LangGraph, with a boundary.** The investigation is short enough that plain Python would work, and that is the honest answer if asked. LangGraph is chosen because it makes the branching and the evidence loop explicit, streams progress, and is widely used by employers. To limit the risk, each step is an ordinary function that can be tested without LangGraph, and the graph ends at the recommendation. Approval and execution live in the database and backend. LangGraph can pause for human input, but relying on that would keep a security control inside the AI framework and create a second record of approval state.
+
+**Vite in place of Next.js.** Next.js is most useful for public pages that need server rendering or search indexing. This is a private dashboard with its own Python API. Next.js would add a Node server to run, secure and pay for. Vite produces static files. If Next.js experience is a specific goal for job applications, that is a fair reason to choose it, at the cost of some complexity.
+
+### Deferred
+
+| Technology | Introduced when |
+|---|---|
+| Scikit-learn, MLflow | Phase 7, when there are experiments to compare |
+| PyTorch, Sentence Transformers | Reranking experiments. Kept out of the API image because of its size. |
+| Terraform, AWS | Phase 10 |
+| Grafana | When humans need dashboards beyond the application |
+| OpenTelemetry | When requests cross enough services to need tracing |
+| Redis (platform) | If caching or rate limits must be shared between API processes |
+
+### Local models
+
+About 14 GiB of VRAM is realistically free. The model's weights and its KV cache must both fit. The cache grows with context length:
+
+`bytes = 2 x layers x KV heads x head dimension x context tokens x bytes per value`
+
+| Candidate | Download | Fit | Licence |
+|---|---|---|---|
+| `qwen3.5:9b` | 6.6 GB | Comfortable, with room for long context | Not shown on its Ollama page, to be checked |
+| `gemma4:12b` | 7.7 GB | Comfortable | Not shown on its Ollama page, to be checked |
+| `gpt-oss:20b` | 14 GB | Very tight. Close GPU-using desktop apps first. | Apache 2.0 |
+| `qwen3.8:27b` | 18 GB | Does not fit | |
+| `qwen4:35b-a3b` | 37 GB | Does not fit | Apache 2.0 |
+
+Development starts with `qwen3.5:9b` because it leaves the most room for context. The evaluation cases will decide the winner. Published rankings disagree and do not measure this task.
+
+### Model interface
+
+Providers implement one small interface: a structured call that takes messages and a schema and returns validated data with token counts and timing. An OpenAI-compatible adapter covers Ollama and OpenAI, a second covers Anthropic, and a fake serves tests.
+
+Each provider is marked local or external. **External providers are refused unless explicitly enabled**, and text passes through redaction before leaving the machine.
+
+## 8. Retrieval
+
+1. Markdown runbooks are split by heading, with title, service and version kept as metadata.
+2. PostgreSQL full-text search and pgvector each return candidates.
+3. Reciprocal Rank Fusion merges the two lists.
+4. The top results become evidence, with document version and section recorded.
+
+PostgreSQL's text ranking is not BM25. If keyword search proves to be the weak point, a BM25 implementation becomes an experiment. Reranking is also an experiment and is not assumed to help. Phase 3 uses full-text search only.
+
+## 9. Database
+
+Tables arrive with the phase that needs them. Phase 1 creates `services`, `incidents` and `incident_events`. `users` arrives with login in Phase 3.
+
+```mermaid
+erDiagram
+    USERS ||--o{ INCIDENTS : reports
+    SERVICES ||--o{ INCIDENTS : affects
+    INCIDENTS ||--o{ INCIDENT_EVENTS : records
+    INCIDENTS ||--o{ INVESTIGATIONS : has
+    INVESTIGATIONS ||--o{ INVESTIGATION_STEPS : contains
+    INVESTIGATION_STEPS ||--o{ TOOL_CALLS : makes
+    INVESTIGATION_STEPS ||--o{ MODEL_CALLS : makes
+    TOOL_CALLS ||--o{ EVIDENCE : yields
+    INVESTIGATIONS ||--o{ HYPOTHESES : ranks
+    HYPOTHESES ||--o{ HYPOTHESIS_EVIDENCE : cites
+    EVIDENCE ||--o{ HYPOTHESIS_EVIDENCE : supports
+    INVESTIGATIONS ||--o{ REMEDIATION_REQUESTS : proposes
+    REMEDIATION_REQUESTS ||--o| APPROVALS : receives
+    USERS ||--o{ APPROVALS : decides
+    REMEDIATION_REQUESTS ||--o| REMEDIATION_EXECUTIONS : runs
+    REMEDIATION_EXECUTIONS ||--o{ VERIFICATIONS : checked_by
+    KNOWLEDGE_DOCUMENTS ||--o{ DOCUMENT_CHUNKS : splits_into
+    DOCUMENT_CHUNKS |o--o{ EVIDENCE : quoted_in
+    USERS |o--o{ AUDIT_LOG : performs
+
+    USERS {
+        uuid id PK
+        text email UK
+        text password_hash
+        text role
+    }
+    SERVICES {
+        uuid id PK
+        text slug UK
+        text name
+    }
+    INCIDENTS {
+        uuid id PK
+        bigint number UK
+        text title
+        text severity
+        text status
+        uuid service_id FK
+        uuid reported_by FK
+        int version
+        timestamptz opened_at
+    }
+    INCIDENT_EVENTS {
+        bigint id PK
+        uuid incident_id FK
+        text event_type
+        text actor
+        jsonb payload
+        timestamptz created_at
+    }
+    INVESTIGATIONS {
+        uuid id PK
+        uuid incident_id FK
+        text status
+        text model
+        text prompt_version
+        jsonb limits
+        text end_reason
+    }
+    INVESTIGATION_STEPS {
+        uuid id PK
+        uuid investigation_id FK
+        int sequence
+        text stage
+        text status
+        text summary
+    }
+    TOOL_CALLS {
+        uuid id PK
+        uuid step_id FK
+        text tool
+        jsonb arguments
+        text status
+        int duration_ms
+    }
+    MODEL_CALLS {
+        uuid id PK
+        uuid step_id FK
+        text provider
+        text model
+        int input_tokens
+        int output_tokens
+        int latency_ms
+        numeric cost_usd
+    }
+    EVIDENCE {
+        uuid id PK
+        uuid investigation_id FK
+        uuid tool_call_id FK
+        uuid chunk_id FK
+        text kind
+        text source_ref
+        text content
+        text content_hash
+    }
+    HYPOTHESES {
+        uuid id PK
+        uuid investigation_id FK
+        int rank
+        text cause_code
+        text explanation
+    }
+    HYPOTHESIS_EVIDENCE {
+        uuid hypothesis_id PK
+        uuid evidence_id PK
+        text stance
+    }
+    REMEDIATION_REQUESTS {
+        uuid id PK
+        uuid investigation_id FK
+        text action_key
+        text target
+        jsonb parameters
+        text request_hash
+        text status
+        timestamptz expires_at
+    }
+    APPROVALS {
+        uuid id PK
+        uuid request_id FK
+        uuid decided_by FK
+        text decision
+        text approved_hash
+        timestamptz decided_at
+    }
+    REMEDIATION_EXECUTIONS {
+        uuid id PK
+        uuid request_id FK
+        text status
+        jsonb result
+        timestamptz started_at
+    }
+    VERIFICATIONS {
+        uuid id PK
+        uuid execution_id FK
+        text check_key
+        jsonb observed
+        boolean passed
+    }
+    KNOWLEDGE_DOCUMENTS {
+        uuid id PK
+        text slug
+        int version
+        text content_hash
+        text status
+    }
+    DOCUMENT_CHUNKS {
+        uuid id PK
+        uuid document_id FK
+        int position
+        text content
+        tsvector search_text
+        vector embedding
+    }
+    AUDIT_LOG {
+        bigint id PK
+        uuid actor_id FK
+        text action
+        text object_type
+        text object_id
+        jsonb payload
+        timestamptz created_at
+    }
+```
+
+**Keys.** Primary keys are UUIDs, which are safe to expose in URLs. The two append-only logs use increasing integers because order matters. Unique foreign keys on `approvals.request_id` and `remediation_executions.request_id` make the database itself refuse a second decision or a second execution.
+
+**Deletion.** Foreign keys restrict deletion. Incidents, evidence and approvals are never deleted by the application.
+
+**Indexes**
+
+| Index | Supports |
+|---|---|
+| `incidents (status, severity, opened_at)` | Incident list and filters |
+| `incident_events (incident_id, id)` | Timelines |
+| `investigation_steps (investigation_id, sequence)`, unique | Live progress and correct order |
+| `evidence (investigation_id)` | Loading a diagnosis |
+| `remediation_requests (status, expires_at)` | Pending approvals and expiry |
+| `knowledge_documents (slug, version)`, unique | Document versions |
+| `document_chunks` GIN on `search_text`, HNSW on `embedding` | Hybrid search. HNSW can wait until the collection is large enough to need it. |
+
+**Transaction boundaries**
+
+- A status change and its incident event commit together.
+- An approval, the status change and the queued execution job commit together, so an approval can never be lost between steps.
+- No transaction stays open during a model or network call. Results are saved after each step.
+- An execution is recorded as started before the action is called. If the process dies midway, the record shows an unknown outcome for a human to check, and the action is not repeated blindly.
+
+**Immutable records.** `incident_events`, `evidence`, `approvals`, `verifications` and `audit_log` are insert-only. A database trigger rejects updates and deletions. `incident_events` tells the story of one incident. `audit_log` covers security-relevant activity across the system, including logins and simulation launches.
+
+**Retention.** Incidents and audit records are kept. Evidence stores short excerpts, not whole logs. Prometheus and Loki keep about 7 days of raw data. Prompts and responses are not stored by default. Only token counts, timing and structured results are kept.
+
+**Differences from the brief.** Roles are a column, not three tables. Model configuration is in settings files so it is versioned. Evaluation cases and results are files in Git, which makes them reviewable and keeps the answers out of the platform database.
+
+## 10. Evaluation design
+
+```mermaid
+flowchart LR
+    scenarios[Scenario definitions] --> record[Record evidence once]
+    record --> recordings[(Recorded evidence)]
+    scenarios --> answers[(Known answers)]
+    recordings --> workflow[Investigation workflow]
+    workflow --> output[Diagnosis]
+    output --> scorer[Scorer]
+    answers --> scorer
+    scorer --> results[Results with configuration]
+```
+
+- The workflow reads evidence through one interface with a live and a recorded implementation. Recorded runs need no containers and give every configuration identical evidence.
+- Recording has a limit. If the model asks for something that was not recorded, it receives "no data". Recordings will therefore be broad, and such misses will be counted.
+- Cases are divided equally into development and held-out sets. The held-out set includes a cause that is absent from development and is run only for final results.
+- Baselines: a rules-only diagnosis, a model with the ticket alone, a model with retrieval, and the full workflow. If simple rules match the full workflow, that will be reported.
+- Results include repeats, confidence intervals and the exact configuration.
+
+## 11. Security
+
+| Threat | Control |
+|---|---|
+| Instructions hidden in logs or documents | Evidence is marked as data. Output must match a schema. Actions come only from the allowlist, and a human approves. |
+| Approving one action and running another | Hash of the exact request, rechecked at execution |
+| Replayed or stale approval | Expiry, and one execution per request enforced by the database |
+| Stolen or misused account | Argon2 password hashing, HTTP-only session cookies, three roles: viewer, operator, approver |
+| Private logs sent to a cloud provider | External providers off by default, redaction, every call recorded |
+| Runaway cost or loops | The limits in section 3 |
+| Secrets in Git | `.env` ignored, `.env.example` with placeholders, secret scanning in CI |
+| Faults reaching the host | No Docker socket, no privileged containers, memory and CPU limits, separate network |
+| Vulnerable dependencies | Lock files and automated checks |
+
+**Known limitation.** The code that calls the model and the code that executes approved actions run in the same worker process. This suits a demonstration. A production system would separate them so that the model-facing process holds no operational credentials.
+
+## 12. Repository structure
+
+```text
+sentinel-ai/
+├── README.md, ARCHITECTURE.md, PROJECT_PLAN.md
+├── PROGRESS.md, CLAUDE.md, SECURITY.md
+├── .env.example
+├── compose.yaml                 Platform services
+├── compose.demo.yaml            Demo company and telemetry
+├── backend/
+│   ├── pyproject.toml, uv.lock
+│   ├── migrations/
+│   ├── src/sentinel/
+│   │   ├── api/                 Routes and request models
+│   │   ├── core/                Settings, database, logging, login
+│   │   ├── incidents/           Incident service and state rules
+│   │   ├── investigations/      Workflow, steps, limits
+│   │   ├── evidence/            Live and recorded sources, summaries
+│   │   ├── knowledge/           Ingestion and search
+│   │   ├── llm/                 Provider interface and adapters
+│   │   ├── remediation/         Catalogue, approval, execution, checks
+│   │   ├── reports/
+│   │   └── worker.py
+│   └── tests/                   unit/ and integration/
+├── demo/                        Company services, control, faults
+├── scenarios/                   Fault definitions and answers
+├── knowledge/                   Runbooks and articles
+├── evals/                       Cases, recordings, scorers, results
+├── frontend/
+├── docs/                        Decision records and guides
+└── .github/workflows/
+```
+
+`scenarios/` and the known answers in `evals/` are never copied into the platform's container images. A test confirms that prompts contain no scenario identifiers.
+
+## 13. Decisions
+
+This table is the decision record. A longer record goes in `docs/adr/` when a decision is changed or needs more explanation.
+
+| # | Decision | Reconsider if |
+|---|---|---|
+| 1 | Modular monolith with an API and a worker process | Parts need to scale or be secured separately |
+| 2 | PostgreSQL for data, vectors and jobs | Measured search or queue limits are reached |
+| 3 | One bounded workflow, not multiple agents | A multi-agent version scores better on the same cases |
+| 4 | LangGraph inside the investigation only | It causes more work than it saves |
+| 5 | Approval enforced in the backend with request hashing | No foreseeable reason |
+| 6 | No Docker daemon access for any component | No foreseeable reason |
+| 7 | Recorded evidence for evaluation | Recordings miss too much of what models ask for |
+| 8 | Ollama on the host, not in a container | Concurrent use becomes a requirement |
+| 9 | React with Vite | Public or search-indexed pages are added |
+| 10 | External model providers off by default | No foreseeable reason |

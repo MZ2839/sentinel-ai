@@ -1,0 +1,19 @@
+"""Errors raised by business rules. The API layer turns these into HTTP responses."""
+
+
+class SentinelError(Exception):
+    """Base class. `code` is a stable identifier that clients can rely on."""
+
+    code = "error"
+
+
+class NotFoundError(SentinelError):
+    code = "not_found"
+
+
+class InvalidTransitionError(SentinelError):
+    code = "invalid_transition"
+
+
+class VersionConflictError(SentinelError):
+    code = "version_conflict"
