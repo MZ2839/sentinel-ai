@@ -1,7 +1,8 @@
 # Progress
 
 **Last updated:** 26 December 2026
-**Current phase:** Phases 1 and 2 are finished except for their first CI run. Phase 3 is next.
+**Current phase:** Phases 1 and 2 are complete. Phase 3 is next.
+**Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
 ## Phase 1 acceptance criteria
@@ -11,7 +12,7 @@
 | `docker compose up` gives a healthy API and database | Tested |
 | Every valid state transition accepted, every invalid one rejected | Tested |
 | Migrations run up and down, and match the models | Tested on PostgreSQL 18 |
-| CI passes | **Not confirmed yet.** Its checks pass locally. The first push starts the first run. |
+| CI passes | Passed on 26 December 2026, [first run](https://github.com/MZ2839/sentinel-ai/actions/runs/51880101141) |
 
 ## Phase 2 acceptance criteria
 
@@ -45,6 +46,7 @@ The first three faults are the whole queue-backlog family: worker paused, malfor
 |---|---|
 | WSL 3.0.5, Ubuntu 26.04, Docker Desktop 4.103.0, Git, uv | Working |
 | Test database `sentinel_test` | Created |
+| Pushing to GitHub | Working, with a deploy key limited to this repository |
 | Demo passwords in `.env` | Added, randomly generated |
 | Docker commands inside Ubuntu | Working. Docker Desktop connects to the default WSL distribution, which is Ubuntu. |
 | Ubuntu password for `sudo` | Not set. From Windows: `wsl -d Ubuntu -u root passwd manue` |
@@ -52,9 +54,8 @@ The first three faults are the whole queue-backlog family: worker paused, malfor
 
 ## Next steps
 
-1. Confirm that the first CI run passes on [GitHub](https://github.com/MZ2839/sentinel-ai). This completes Phases 1 and 2.
-2. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), and the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md).
-3. Begin Phase 3: the first complete investigation. It needs Ollama and one model installed on Windows (7 to 14 GB), and starts with `ops-control` and login.
+1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), and the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md).
+2. Begin Phase 3: the first complete investigation. It starts with login and `ops-control`, which need no model. After that it needs Ollama and one model installed on Windows (7 to 14 GB).
 
 ## Decisions
 
