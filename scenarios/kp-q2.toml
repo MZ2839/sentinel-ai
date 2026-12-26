@@ -1,0 +1,41 @@
+id = "kp-q2"
+family = "queue-backlog"
+
+[ticket]
+title = "No confirmation emails going out"
+description = """
+Support has had a run of complaints about missing booking confirmations. People can still book, \
+and tracking works, but nobody seems to be getting an email."""
+severity = "p2"
+
+[answer]
+cause_code = "malformed_message"
+root_cause = """
+One message in the queue has no email address. The worker crashes when it reads it. Delivery is \
+at-least-once, so the same message is waiting each time Docker restarts the worker."""
+remediation = "quarantine_message"
+
+[[symptoms]]
+description = "The queue is growing"
+source = "prometheus"
+query = 'deriv(notification_queue_depth[30s])'
+above = 0.5
+
+[[symptoms]]
+description = "The worker is down most of the time"
+source = "prometheus"
+query = 'avg_over_time(up{service="notifier-worker"}[30s])'
+below = 0.5
+
+[[symptoms]]
+description = "The worker keeps crashing"
+source = "loki"
+query = 'sum(count_over_time({service="notifier-worker"} | json | event="worker_stopped" [2m]))'
+above = 2
+
+[[symptoms]]
+description = "Every failure names the same message"
+source = "loki"
+query = 'count(sum by (message_id) (count_over_time({service="notifier-worker"} | json | event="notification_failed" [2m])))'
+above = 0
+below = 2

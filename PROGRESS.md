@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 26 December 2026
-**Current phase:** Phase 1 finished except for its first CI run. Phase 2 is next.
+**Current phase:** Phases 1 and 2 are finished except for their first CI run. Phase 3 is next.
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
 ## Phase 1 acceptance criteria
@@ -11,11 +11,28 @@
 | `docker compose up` gives a healthy API and database | Tested |
 | Every valid state transition accepted, every invalid one rejected | Tested |
 | Migrations run up and down, and match the models | Tested on PostgreSQL 18 |
-| CI passes | **Not run yet.** The workflow file is valid and its checks pass locally, but there is no GitHub repository. |
+| CI passes | **Not confirmed yet.** Its checks pass locally. The first push starts the first run. |
+
+## Phase 2 acceptance criteria
+
+| Criterion | State |
+|---|---|
+| Each fault can be started, seen in metrics and logs, and reset automatically | Tested live for all three |
+| Resetting returns metrics to baseline | Tested live for all three |
+| The AI-facing components cannot see the injected cause | Tested live for logs, metrics and network access. The prompts do not exist yet, so scanning them is a Phase 3 task. |
+
+The first three faults are the whole queue-backlog family: worker paused, malformed message, traffic surge.
 
 ## Test results
 
-26 December 2026, Ubuntu 26.04, Python 3.13.18, PostgreSQL 18.7 in Docker:
+26 December 2026, simulated company:
+
+- 24 unit tests passed. Ruff and Pyright (strict): no errors.
+- 5 live tests passed in 3 minutes 9 seconds, once, from empty volumes. The two telemetry tests passed again after a check was added to one of them.
+- For each fault, starting it, seeing every symptom, resetting it and returning to baseline took 50 to 70 seconds in total.
+- While each fault was active, the symptoms of the other two did not all hold.
+
+26 December 2026, platform, Ubuntu 26.04, Python 3.13.18, PostgreSQL 18.7 in Docker:
 
 - 134 unit tests and 21 integration tests passed
 - Ruff and Pyright (strict): no errors
@@ -28,15 +45,16 @@
 |---|---|
 | WSL 3.0.5, Ubuntu 26.04, Docker Desktop 4.103.0, Git, uv | Working |
 | Test database `sentinel_test` | Created |
+| Demo passwords in `.env` | Added, randomly generated |
 | Docker commands inside Ubuntu | Working. Docker Desktop connects to the default WSL distribution, which is Ubuntu. |
 | Ubuntu password for `sudo` | Not set. From Windows: `wsl -d Ubuntu -u root passwd manue` |
 | Ollama, Node | Not installed. Needed in Phases 3 and 6. |
 
 ## Next steps
 
-1. Create a GitHub repository, push, and confirm that CI passes. This completes Phase 1.
-2. Begin Phase 2: the demo company and its first three faults.
-3. Developer exercise: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md).
+1. Confirm that the first CI run passes on [GitHub](https://github.com/MZ2839/sentinel-ai). This completes Phases 1 and 2.
+2. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), and the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md).
+3. Begin Phase 3: the first complete investigation. It needs Ollama and one model installed on Windows (7 to 14 GB), and starts with `ops-control` and login.
 
 ## Decisions
 
@@ -48,9 +66,17 @@ Changed during Phase 1:
 - Transition rules record who may make each move, so an API client cannot skip approval.
 - A database trigger makes timelines append-only. Permissions alone would not stop the table's owner.
 
+Changed during Phase 2:
+
+- The fault injector publishes no port and is controlled by a command inside its container. The architecture had the API calling it. Testing showed that any container could reach a published port through `host.docker.internal`. The simulation lab (Phase 6) will need an authenticated route.
+- `ops-control` moves to Phase 3, where the first approved action uses it.
+- `parcels-web` waits until a fault needs it. Simulated customers call the API directly.
+- Scenario IDs are codes such as `kp-q1`, because names such as `worker_paused` are also valid diagnoses and would confuse the leak test.
+
 ## Not yet verified
 
 - Token use per investigation is an assumption.
+- The live fault tests do not run in CI.
 - Licences for `qwen3.5` and `gemma4` need checking before use.
 - Some AWS prices are estimates (marked in the plan).
 - Whether Amazon RDS supports PostgreSQL 18 with pgvector 1.0.

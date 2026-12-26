@@ -42,7 +42,7 @@ The plan and architecture are accepted. Record any departure from them in PROGRE
 
 ## Commands
 
-Run from `backend/`. [README.md](README.md) explains the test database.
+Run from `backend/`, or from `demo/` for the simulated company. [README.md](README.md) explains the test database.
 
 | Task | Command |
 |---|---|
@@ -51,4 +51,6 @@ Run from `backend/`. [README.md](README.md) explains the test database.
 | Unit tests | `uv run pytest tests/unit` |
 | All tests | `uv run pytest` with `SENTINEL_TEST_DATABASE_URL` set |
 | New migration | `uv run alembic revision --autogenerate -m "description"` |
-| Run everything (from the root) | `docker compose up --build --detach --wait` |
+| Run the platform (from the root) | `docker compose up --build --detach --wait` |
+| Run the simulated company (from the root) | `docker compose -f compose.demo.yaml up --build --detach --wait` |
+| Live fault tests (from `demo/`, stack running) | `uv run pytest tests/live` |

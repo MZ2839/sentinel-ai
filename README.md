@@ -2,14 +2,14 @@
 
 Sentinel AI investigates IT incidents in a small simulated company. It gathers evidence from logs, metrics and runbooks, explains the likely cause with citations, proposes a fix from a fixed list, and acts only after a person approves. It then measures whether the fix worked.
 
-> **Status: early development.** The incident API works. The simulated company, the AI investigation and the web interface are planned and not built yet. See [PROGRESS.md](PROGRESS.md).
+> **Status: early development.** The incident API and the simulated company work. The AI investigation and the web interface are planned and not built yet. See [PROGRESS.md](PROGRESS.md).
 
 ## Run it
 
 You need Docker. From this folder:
 
 ```bash
-cp .env.example .env        # then change the password inside
+cp .env.example .env        # then change the passwords inside
 docker compose up --build --detach --wait
 ```
 
@@ -21,6 +21,19 @@ curl -X POST localhost:8000/api/v1/incidents -H "Content-Type: application/json"
 ```
 
 Stop it with `docker compose down`. Adding `--volumes` also erases the data.
+
+## Break the simulated company
+
+Kookaburra Parcels is a fictional company with its own services, metrics and logs. It runs separately:
+
+```bash
+docker compose -f compose.demo.yaml up --build --detach --wait
+docker compose -f compose.demo.yaml exec fault-injector fault status
+docker compose -f compose.demo.yaml exec fault-injector fault start kp-q1
+docker compose -f compose.demo.yaml exec fault-injector fault reset
+```
+
+Watch the effect in Prometheus at <http://localhost:9090> by graphing `notification_queue_depth`. [scenarios/](scenarios/README.md) explains each fault. All of its data is simulated.
 
 ## Develop
 
@@ -40,10 +53,18 @@ export SENTINEL_TEST_DATABASE_URL="postgresql+psycopg://sentinel:<password>@loca
 uv run pytest
 ```
 
+The simulated company is a separate project in `demo/`, with the same commands. Its live tests start each fault in the running stack and take a few minutes:
+
+```bash
+uv run pytest                # fast, needs nothing running
+uv run pytest tests/live     # needs the simulated company running
+```
+
 ## Documents
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): design, technology choices, database and security
 - [PROJECT_PLAN.md](PROJECT_PLAN.md): scope, roadmap and costs
 - [PROGRESS.md](PROGRESS.md): what is done and what is next
 - [docs/learning/phase-1.md](docs/learning/phase-1.md): guided tour of the backend, with interview questions
+- [docs/learning/phase-2.md](docs/learning/phase-2.md): guided tour of the simulated company and its faults
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief

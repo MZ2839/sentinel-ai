@@ -1,6 +1,6 @@
 # Sentinel AI: Architecture
 
-**Status:** Accepted. Only the incident API and its tables (Phase 1) are built. [PROGRESS.md](PROGRESS.md) has the current state.
+**Status:** Accepted. The incident API (Phase 1) and the demo company (Phase 2) are built. [PROGRESS.md](PROGRESS.md) has the current state.
 **Last updated:** 26 December 2026
 **Companion document:** [PROJECT_PLAN.md](PROJECT_PLAN.md) covers scope, schedule and costs.
 
@@ -39,6 +39,7 @@ flowchart LR
 
     subgraph demo[Demo company]
         web[parcels-web] --> papi[parcels-api]
+        traffic[traffic] --> papi
         papi --> pdb[(parcels-db)]
         papi --> redis[(Redis)]
         redis --> notifier[notifier-worker]
@@ -58,12 +59,18 @@ flowchart LR
     worker -->|read only| prom
     worker -->|read only| loki
     worker -->|approved actions only| control
-    api -->|simulation lab only| faults
+    api -.->|simulation lab, Phase 6| faults
 ```
 
 The demo company is a fictional parcel service, "Kookaburra Parcels". Customers book parcels through the API, which queues notification messages for a worker to send.
 
 **No component has access to the Docker daemon.** `ops-control` offers a few fixed endpoints, such as resuming the worker. To restart a service, it asks the service to exit and Docker's restart policy brings it back. `fault-injector` is separate and has different credentials, so the path that repairs things cannot break them.
+
+**Not built yet.** `ops-control` arrives in Phase 3 with the first approved action. `parcels-web` waits until a fault needs it, and until then `traffic` calls the API directly.
+
+**Keeping the answer hidden.** Sentinel's worker will join only the `kookaburra-telemetry` network, which holds Prometheus and Loki. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`. The simulation lab in Phase 6 will need a new, authenticated route to it.
+
+**Collecting logs.** Services write JSON logs to a shared volume, which Alloy mounts read-only. Reading container output directly would need the Docker socket.
 
 ## 3. Investigation workflow
 

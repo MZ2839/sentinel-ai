@@ -1,0 +1,40 @@
+// Reads the log files that the services write and sends them to Loki.
+// It has no access to the Docker socket.
+
+local.file_match "services" {
+  path_targets = [
+    { __path__ = "/var/log/kookaburra/parcels-api.log", service = "parcels-api" },
+    { __path__ = "/var/log/kookaburra/notifier-worker.log", service = "notifier-worker" },
+  ]
+  sync_period = "5s"
+}
+
+loki.source.file "services" {
+  targets    = local.file_match.services.targets
+  forward_to = [loki.process.services.receiver]
+}
+
+loki.process "services" {
+  forward_to = [loki.write.local.receiver]
+
+  stage.json {
+    expressions = { level = "", timestamp = "" }
+  }
+  stage.timestamp {
+    source = "timestamp"
+    format = "RFC3339Nano"
+  }
+  // Only values with few possibilities become labels. Each combination is a separate stream.
+  stage.labels {
+    values = { level = "" }
+  }
+  stage.label_drop {
+    values = ["filename"]
+  }
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

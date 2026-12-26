@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 3s
+
+# The fault injector and the traffic generator are left out on purpose. The investigator can
+# read everything in Prometheus, including this file.
+scrape_configs:
+  - job_name: kookaburra
+    static_configs:
+      - targets: ["parcels-api:8000"]
+        labels: { service: parcels-api }
+      - targets: ["notifier-worker:9100"]
+        labels: { service: notifier-worker }

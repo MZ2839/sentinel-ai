@@ -1,0 +1,206 @@
+# Kookaburra Parcels: the simulated company, its telemetry and its fault injector.
+# Run it with: docker compose -f compose.demo.yaml up --build --detach --wait
+name: kookaburra
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 256m
+  cpus: 1
+
+x-python: &python
+  <<: *hardening
+  build: ./demo
+  image: kookaburra-parcels
+  init: true # passes stop signals on, which Python ignores when it is the first process
+
+services:
+  # --- The company ---
+  parcels-api:
+    <<: *python
+    command: ["python", "-m", "kookaburra.parcels_api"]
+    environment:
+      DATABASE_URL: postgresql://parcels:${DEMO_DB_PASSWORD:?See .env.example}@parcels-db:5432/parcels
+      REDIS_URL: redis://company:${DEMO_REDIS_COMPANY_PASSWORD:?See .env.example}@parcels-redis:6379/0
+      LOG_DIR: /var/log/kookaburra
+    volumes: ["service-logs:/var/log/kookaburra"]
+    ports: ["127.0.0.1:8100:8000"]
+    networks: [company]
+    depends_on:
+      parcels-db: { condition: service_healthy }
+      parcels-redis: { condition: service_healthy }
+    healthcheck: &python-health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+      start_interval: 1s
+
+  notifier-worker:
+    <<: *python
+    command: ["python", "-m", "kookaburra.notifier"]
+    environment:
+      REDIS_URL: redis://company:${DEMO_REDIS_COMPANY_PASSWORD}@parcels-redis:6379/0
+      LOG_DIR: /var/log/kookaburra
+    volumes: ["service-logs:/var/log/kookaburra"]
+    networks: [company]
+    depends_on:
+      parcels-redis: { condition: service_healthy }
+
+  parcels-db:
+    image: postgres:18.7-trixie
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1
+    environment:
+      POSTGRES_USER: parcels
+      POSTGRES_DB: parcels
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD}
+    volumes: ["db-data:/var/lib/postgresql"]
+    networks: [company]
+    healthcheck:
+      # Over TCP, because the image first runs a temporary server on its Unix socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U parcels -d parcels"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  parcels-redis:
+    image: redis:8.12.2-trixie
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 1
+    # Separate users keep each part to its own keys and commands. The company's services can
+    # see whether the worker is paused (%R means read only) but cannot pause it.
+    # This must be a list. In a plain string, Compose treats ">" as a shell redirect.
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - noeviction
+      - --user
+      - default
+      - "off"
+      - --user
+      - company
+      - "on"
+      - ">${DEMO_REDIS_COMPANY_PASSWORD}"
+      - "~notifications"
+      - "~notifications:in-flight"
+      - "%R~notifier:paused"
+      - +@connection
+      - -@dangerous
+      - +lpush
+      - +llen
+      - +lmove
+      - +blmove
+      - +lrem
+      - +get
+      - --user
+      - faults
+      - "on"
+      - ">${DEMO_REDIS_FAULTS_PASSWORD:?See .env.example}"
+      - "~notifications"
+      - "~notifications:in-flight"
+      - "~notifier:paused"
+      - +@connection
+      - -@dangerous
+      - +lpush
+      - +set
+      - +del
+    networks: [company]
+    healthcheck:
+      # Any reply will do. No user is allowed in without a password, including this check.
+      test: ["CMD-SHELL", "redis-cli ping 2>&1 | grep -Eq 'PONG|NOAUTH'"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # --- The simulation. The investigator must never reach these two. ---
+  # The injector publishes no port. Docker Desktop lets any container reach published ports
+  # through host.docker.internal, even those limited to 127.0.0.1. Control it with:
+  # docker compose -f compose.demo.yaml exec fault-injector fault status
+  traffic:
+    <<: *python
+    command: ["python", "-m", "kookaburra.traffic"]
+    environment:
+      PARCELS_API_URL: http://parcels-api:8000
+      BOOKINGS_PER_SECOND: "2"
+    networks: [company]
+    depends_on:
+      parcels-api: { condition: service_healthy }
+
+  fault-injector:
+    <<: *python
+    command: ["python", "-m", "kookaburra.faults"]
+    environment:
+      REDIS_URL: redis://faults:${DEMO_REDIS_FAULTS_PASSWORD}@parcels-redis:6379/0
+      PARCELS_API_URL: http://parcels-api:8000
+    networks: [company]
+    depends_on:
+      parcels-api: { condition: service_healthy }
+    healthcheck:
+      <<: *python-health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8900/health', timeout=3)"]
+
+  # --- Telemetry: the only part the investigator will be connected to ---
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v3.17.0
+    mem_limit: 512m
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./demo/config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [company, telemetry] # it has to reach the services to read their metrics
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  loki:
+    <<: *hardening
+    image: grafana/loki:3.7.11 # contains no shell, so it cannot have a health check here
+    mem_limit: 512m
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./demo/config/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    ports: ["127.0.0.1:3100:3100"]
+    networks: [telemetry]
+
+  alloy:
+    <<: *hardening
+    image: grafana/alloy:v1.23.0
+    user: alloy # the image runs as root by default
+    mem_limit: 512m
+    command: ["run", "--disable-reporting", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./demo/config/config.alloy:/etc/alloy/config.alloy:ro
+      - service-logs:/var/log/kookaburra:ro
+      - alloy-data:/var/lib/alloy
+    networks: [telemetry]
+    depends_on: [loki, parcels-api]
+
+networks:
+  company:
+  # A fixed name, so that Sentinel's worker can join this network and only this one.
+  telemetry:
+    name: kookaburra-telemetry
+
+volumes:
+  db-data:
+  service-logs:
+  prometheus-data:
+  loki-data:
+  alloy-data:

@@ -1,0 +1,40 @@
+id = "kp-q3"
+family = "queue-backlog"
+
+[ticket]
+title = "Booking emails are very late"
+description = """
+Confirmation emails are turning up later and later. I booked a test parcel and I am still waiting. \
+The website itself is working normally."""
+severity = "p2"
+
+[answer]
+cause_code = "traffic_surge"
+root_cause = """
+Bookings are arriving about ten times faster than usual, which is roughly twice what one worker can \
+send. The worker is healthy and running at full speed."""
+remediation = "none" # no permitted action adds capacity, so the right outcome is to escalate
+
+[[symptoms]]
+description = "The queue is growing"
+source = "prometheus"
+query = 'deriv(notification_queue_depth[30s])'
+above = 0.5
+
+[[symptoms]]
+description = "Bookings are far above normal"
+source = "prometheus"
+query = 'sum(rate(parcels_booked_total[30s]))'
+above = 10
+
+[[symptoms]]
+description = "The worker is sending at full speed"
+source = "prometheus"
+query = 'sum(rate(notifications_sent_total[30s]))'
+above = 7
+
+[[symptoms]]
+description = "The worker is up"
+source = "prometheus"
+query = 'min_over_time(up{service="notifier-worker"}[30s])'
+above = 0.5

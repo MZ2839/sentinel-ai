@@ -1,0 +1,38 @@
+# What healthy looks like. Every condition must hold before a fault starts and after a reset.
+
+[[conditions]]
+description = "The API is up"
+source = "prometheus"
+query = 'min_over_time(up{service="parcels-api"}[30s])'
+above = 0.5
+
+[[conditions]]
+description = "The worker is up and staying up"
+source = "prometheus"
+query = 'min_over_time(up{service="notifier-worker"}[30s])'
+above = 0.5
+
+[[conditions]]
+description = "The queue is short"
+source = "prometheus"
+query = 'max_over_time(notification_queue_depth[30s])'
+below = 10
+
+[[conditions]]
+description = "Bookings arrive at the normal rate of about 2 a second"
+source = "prometheus"
+query = 'sum(rate(parcels_booked_total[30s]))'
+above = 0.8
+below = 4
+
+[[conditions]]
+description = "Notifications are being sent"
+source = "prometheus"
+query = 'sum(rate(notifications_sent_total[30s]))'
+above = 0.8
+
+[[conditions]]
+description = "The API is not returning server errors"
+source = "prometheus"
+query = 'sum(rate(http_requests_total{status=~"5.."}[30s])) or vector(0)'
+below = 0.01
