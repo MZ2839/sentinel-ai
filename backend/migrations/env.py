@@ -2,7 +2,10 @@
 
 from alembic import context
 
-import sentinel.incidents.models  # noqa: F401  (registers the tables)
+# These imports register the tables.
+import sentinel.auth.models
+import sentinel.core.audit
+import sentinel.incidents.models  # noqa: F401
 from sentinel.core.config import Settings
 from sentinel.core.db import Base, build_engine
 

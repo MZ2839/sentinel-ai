@@ -7,6 +7,7 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from sentinel.core.audit import AuditAction, record
 from sentinel.core.errors import VersionConflictError
 from sentinel.incidents.models import Incident
 from sentinel.incidents.schemas import IncidentCreate
@@ -59,6 +60,30 @@ def test_timeline_is_append_only(engine: Engine, statement: str) -> None:
 def test_database_rejects_an_unknown_status(engine: Engine) -> None:
     with pytest.raises(IntegrityError), engine.begin() as connection:
         connection.execute(text("UPDATE incidents SET status = 'fixed'"))
+
+
+@pytest.mark.parametrize(
+    "statement", ["UPDATE audit_log SET action = 'x'", "DELETE FROM audit_log"]
+)
+def test_audit_log_is_append_only(
+    engine: Engine, session_factory: sessionmaker[Session], statement: str
+) -> None:
+    with session_factory() as session:
+        record(session, AuditAction.LOGIN_FAILED, "user", "sam@example.com")
+        session.commit()
+    with pytest.raises(DBAPIError, match="append-only"), engine.begin() as connection:
+        connection.execute(text(statement))
+
+
+@pytest.mark.parametrize(("email", "role"), [("Sam@example.com", "viewer"), ("sam@x.com", "root")])
+@pytest.mark.usefixtures("session_factory")
+def test_database_rejects_invalid_users(engine: Engine, email: str, role: str) -> None:
+    statement = text(
+        "INSERT INTO users (id, email, name, password_hash, role, created_at)"
+        " VALUES (gen_random_uuid(), :email, 'Sam', 'x', :role, now())"
+    )
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(statement, {"email": email, "role": role})
 
 
 def test_migrations_match_the_models(engine: Engine, alembic_config: Config) -> None:

@@ -1,7 +1,7 @@
 """Fixtures for tests that use a real PostgreSQL database.
 
-Set SENTINEL_TEST_DATABASE_URL to a database whose name ends in "_test". Its incidents are
-erased before every test.
+Set SENTINEL_TEST_DATABASE_URL to a database whose name ends in "_test". Its
+incidents and users are erased before every test.
 """
 
 import os
@@ -54,7 +54,9 @@ def engine(database_url: str, alembic_config: Config) -> Iterator[Engine]:
 @pytest.fixture
 def session_factory(engine: Engine) -> sessionmaker[Session]:
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE incidents, incident_events"))
+        connection.execute(
+            text("TRUNCATE incidents, incident_events, users, user_sessions, audit_log")
+        )
     return build_session_factory(engine)
 
 
