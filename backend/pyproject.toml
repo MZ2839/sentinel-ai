@@ -5,6 +5,7 @@ description = "Incident investigation platform with cited evidence and human-app
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.20,<2",
+    "argon2-cffi>=25.1,<26",
     "fastapi>=0.168,<0.169",
     "psycopg[binary]>=3.3,<4",
     "pydantic>=2.14,<3",
