@@ -21,6 +21,7 @@ LENGTH_NORMALISATION = 1
 
 
 class RunbookSection(NamedTuple):
+    chunk_id: UUID
     slug: str
     version: int
     heading: str
@@ -41,6 +42,7 @@ def search_runbooks(
     )
     rows = session.execute(
         select(
+            DocumentChunk.id,
             KnowledgeDocument.slug,
             KnowledgeDocument.version,
             DocumentChunk.heading,

@@ -23,6 +23,7 @@ def collect_runbooks(
             EvidenceKind.RUNBOOK,
             f"Runbook: {section.slug}, version {section.version}",
             f"{section.heading}\n{section.content}",
+            chunk_id=section.chunk_id,
         )
         for section in search_runbooks(session, words, service_id)
     ]
