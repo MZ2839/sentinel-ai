@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 27 December 2026
-**Current phase:** Phase 3, the first complete investigation. Steps 1, 2 and 3a are merged. Step 3b is on the branch `runbooks`.
+**Current phase:** Phase 3, the first complete investigation. Steps 1, 2, 3a and 3b are merged. Step 3c is on the branch `investigations`.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -32,13 +32,21 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 |---|---|
 | 1. Login and roles | Merged. See [the guide](docs/learning/phase-3-login.md). |
 | 2. `ops-control`, which can resume the worker | Merged. Sentinel does not call it yet. See [the guide](docs/learning/phase-3-ops-control.md). |
-| 3a. Evidence from metrics and logs | Merged. Nothing uses it yet. See [the guide](docs/learning/phase-3-evidence.md). |
-| 3b. Runbooks, and search over them | Tested with the three reports and their recordings. Nothing uses it yet. See [the guide](docs/learning/phase-3-runbooks.md). |
-| 3c. Evidence stored with each investigation | Planned |
+| 3a. Evidence from metrics and logs | Merged. See [the guide](docs/learning/phase-3-evidence.md). |
+| 3b. Runbooks, and search over them | Merged. See [the guide](docs/learning/phase-3-runbooks.md). |
+| 3c. Evidence stored with each investigation | Tested, including in real containers with a healthy system. Faults were tested with a recording. See [the guide](docs/learning/phase-3-investigations.md). |
 | 4. AI diagnosis with checked citations (needs Ollama) | Planned |
 | 5. Approval, action and measured verification | Planned |
 
 ## Test results
+
+27 December 2026, investigations:
+
+- 306 platform tests passed: 215 unit and 91 integration. Ruff and Pyright (strict): no errors.
+- Found in review: a log line containing a NUL character could not be saved, and the investigation stayed on "running" until it was called interrupted. Such characters are now replaced, and any failed save ends the investigation at once. This was tested with the test database and not in containers.
+- Tried in real containers with temporary databases, reading the running simulated company while it was healthy: 38 items of evidence, about 9,000 characters, in under a second.
+- With Prometheus unreachable, the investigation failed and named the source. With the simulated company's network missing, Sentinel still started without the worker.
+- 14 log items were marked as unusual on that healthy system, because faults had been tested on it within the last 70 minutes. All of them correctly said that the lines had stopped.
 
 27 December 2026, runbooks and search:
 
@@ -95,8 +103,8 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md). A sixth, the runbook that is current but wrong, is in [docs/learning/phase-3-runbooks.md](docs/learning/phase-3-runbooks.md) and is needed before step 4.
-2. Review and merge the pull request for `runbooks`.
-3. Phase 3, step 3c: evidence stored with each investigation. Ollama and one model (7 to 14 GB) are needed from step 4.
+2. Review and merge the pull request for `investigations`.
+3. Phase 3, step 4: AI diagnosis with checked citations. It needs Ollama and one model (7 to 14 GB), which the developer has to agree to first.
 
 ## Decisions
 
@@ -123,11 +131,15 @@ Changed during Phase 3:
 - `ops-control` starts with one action. The others arrive with the faults that need them.
 - Step 3 is split into three parts, so that each can be reviewed alone.
 - Runbooks are searched with the incident report and the unusual evidence together, not with the report alone. This means that metrics and logs must be collected first.
+- The worker is behind the Compose profile `investigate`, because Docker will not start a container on a network that does not exist yet.
+- The tables for steps, tool calls and model calls wait for step 4. `evidence` has no content hash, because a trigger already blocks changes.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
 ## Not yet verified
 
 - Token use per investigation is an assumption.
+- An investigation of a live fault from start to finish. Only a healthy system and recordings have been used.
+- Whether traces of a repaired fault mislead the diagnosis. They stay in the evidence for about 70 minutes.
 - The live fault tests do not run in CI.
 - How well runbook search works in general. It has been measured on three similar cases, with runbooks and faults by the same author.
 - Each fault has one recording, from one moment. How the evidence looks at other times is tested only with made-up readings.

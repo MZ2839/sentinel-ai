@@ -18,6 +18,7 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Operations service that can carry out one repair and nothing else | Working, not connected to Sentinel yet |
 | Evidence from metrics and logs, compared with what was usual | Working |
 | Runbook search, using the report and whatever the metrics and logs show to be unusual | Working |
+| Investigations that run in the background and keep numbered evidence that cannot be changed | Working |
 | AI diagnosis, approval and verified fixes | Next |
 | Evaluation against baselines, with confidence intervals | Planned |
 | Web interface | Planned |
@@ -77,6 +78,7 @@ In each fault customers see late emails and the queue grows. The investigator ha
 | Tests check that telemetry never reveals the simulation, and that the investigator's network cannot reach the fault injector | [test_live.py](demo/tests/live/test_live.py) |
 | Evidence tests replay real recordings of each fault, with the expected findings written first | [test_evidence_recordings.py](backend/tests/unit/test_evidence_recordings.py) |
 | Runbooks are versioned, and changed text under an old version is refused, so a citation always points to what it quoted | [service.py](backend/src/sentinel/knowledge/service.py) |
+| The job queue is a PostgreSQL table, so an incident and its investigation are saved together or not at all | [service.py](backend/src/sentinel/investigations/service.py) |
 | The repair service's database user can only delete one flag, so a bug in it cannot cause a fault | [ops_control.py](demo/src/kookaburra/ops_control.py) |
 | No component can use the Docker socket, including log collection | [compose.demo.yaml](compose.demo.yaml) |
 
@@ -84,7 +86,7 @@ In each fault customers see late emails and the queue grows. The investigator ha
 
 | Suite | Tests | Runs in CI |
 |---|---|---|
-| Platform, unit and PostgreSQL integration | 289 | Yes |
+| Platform, unit and PostgreSQL integration | 306 | Yes |
 | Simulated company, unit | 37 | Yes |
 | Live faults and the first repair, in the running stack | 7 | No, they take about 4 minutes and run locally |
 
@@ -117,7 +119,13 @@ rm cookies.txt        # anyone with this file can act as you until you sign out
 
 The API only accepts connections from your own computer.
 
-Stop it with `docker compose down`. Adding `--volumes` also erases the data.
+Investigations need the worker, which reads the simulated company's metrics and logs. Start that company first, as described below, then:
+
+```bash
+docker compose --profile investigate up --build --detach --wait
+```
+
+Stop everything with `docker compose --profile investigate down`. Adding `--volumes` also erases the data.
 
 ## Break the simulated company
 
@@ -168,4 +176,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md): guided tour of the operations service
 - [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md): guided tour of evidence from metrics and logs
 - [docs/learning/phase-3-runbooks.md](docs/learning/phase-3-runbooks.md): guided tour of runbooks and search
+- [docs/learning/phase-3-investigations.md](docs/learning/phase-3-investigations.md): guided tour of the worker and stored evidence
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief

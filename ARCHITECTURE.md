@@ -1,6 +1,6 @@
 # Sentinel AI: Architecture
 
-**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login, `ops-control`, evidence from metrics and logs, and runbook search (Phase 3, steps 1 to 3b) are built. [PROGRESS.md](PROGRESS.md) has the current state.
+**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login, `ops-control`, evidence from metrics, logs and runbooks, and the worker that stores it (Phase 3, steps 1 to 3) are built. [PROGRESS.md](PROGRESS.md) has the current state.
 **Last updated:** 27 December 2026
 **Companion document:** [PROJECT_PLAN.md](PROJECT_PLAN.md) covers scope, schedule and costs.
 
@@ -68,7 +68,7 @@ The demo company is a fictional parcel service, "Kookaburra Parcels". Customers 
 
 **Not built yet.** `parcels-web` waits until a fault needs it, and until then `traffic` calls the API directly.
 
-**Keeping the answer hidden.** Sentinel's worker will join two of the demo company's networks and no others: `kookaburra-telemetry`, which holds Prometheus and Loki, and `kookaburra-control`, which holds only `ops-control`. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`. The simulation lab in Phase 6 will need a new, authenticated route to it.
+**Keeping the answer hidden.** Sentinel's worker joins `kookaburra-telemetry`, which holds Prometheus and Loki. In step 5 it will also join `kookaburra-control`, which holds only `ops-control`. It joins no others, and the API joins neither. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`. The simulation lab in Phase 6 will need a new, authenticated route to it.
 
 **Carrying out repairs.** `ops-control` has one route for each action, and so far only `resume_worker`. It needs a secret token, and its Redis user can only delete the pause flag. A fault in its code therefore cannot pause the worker, read a message or empty the queue. It reports what it did and never that a problem is solved.
 
@@ -330,11 +330,15 @@ erDiagram
     INVESTIGATIONS {
         uuid id PK
         uuid incident_id FK
+        uuid requested_by FK
         text status
+        text end_reason
+        text detail
+        timestamptz started_at
+        timestamptz finished_at
         text model
         text prompt_version
         jsonb limits
-        text end_reason
     }
     INVESTIGATION_STEPS {
         uuid id PK
@@ -367,10 +371,11 @@ erDiagram
         uuid investigation_id FK
         uuid tool_call_id FK
         uuid chunk_id FK
+        int number
         text kind
         text source_ref
         text content
-        text content_hash
+        boolean unusual
     }
     HYPOTHESES {
         uuid id PK
@@ -445,6 +450,10 @@ erDiagram
     }
 ```
 
+**Not built yet.** `investigation_steps`, `tool_calls`, `model_calls` and the columns about models arrive in step 4, which is the first to use them. Until then `evidence` belongs directly to its investigation.
+
+**The job queue** is the `investigations` table. The worker claims the oldest queued row with `FOR UPDATE SKIP LOCKED`. An investigation that has been running for more than three minutes is ended as interrupted.
+
 **Keys.** Primary keys are UUIDs, which are safe to expose in URLs. The two append-only logs use increasing integers because order matters. Unique foreign keys on `approvals.request_id` and `remediation_executions.request_id` make the database itself refuse a second decision or a second execution.
 
 **Deletion.** Foreign keys restrict deletion. Incidents, evidence and approvals are never deleted by the application.
@@ -457,7 +466,9 @@ erDiagram
 | `incident_events (incident_id, id)` | Timelines |
 | `audit_log (action, object_id, created_at)` | Counting recent failed logins |
 | `investigation_steps (investigation_id, sequence)`, unique | Live progress and correct order |
-| `evidence (investigation_id)` | Loading a diagnosis |
+| `investigations (incident_id)`, unique where active | One active investigation for each incident |
+| `investigations (status, created_at)` | Claiming the next one |
+| `evidence (investigation_id, number)`, unique | Loading a diagnosis, and labels such as `E7` |
 | `remediation_requests (status, expires_at)` | Pending approvals and expiry |
 | `knowledge_documents (slug, version)`, unique | Document versions |
 | `knowledge_documents (slug)`, unique where current | One current version of each runbook |
