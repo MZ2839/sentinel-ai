@@ -40,6 +40,12 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 
 ## Test results
 
+27 December 2026, local model on the RTX 5070 Ti, called from the worker's container:
+
+- `ministral-3:14b` in Ollama 0.40.26, with a context of 16,384 tokens, ran entirely on the GPU. It added about 12 GB, which left 3 GB free.
+- The first call took 62 seconds, of which 33 were loading the model. The next four took about 2.5 seconds each, at 85 tokens a second. Ollama unloads a model after five idle minutes, so this wait will return.
+- Given the stored evidence from the live `kp-q1` investigation (2,652 tokens with the instructions), all five answers matched the schema, cited only evidence that exists and named the right cause. This is not a measure of accuracy: it is one easy case asked five times, with a trial prompt and a list of 10 causes, and one log line nearly states the answer.
+
 27 December 2026, first investigation of a live fault:
 
 - 310 platform tests passed after the correction below: 219 unit and 91 integration. Ruff and Pyright (strict): no errors.
@@ -108,13 +114,14 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | Demo passwords and the operations token in `.env` | Added, randomly generated |
 | Docker commands inside Ubuntu | Working. Docker Desktop connects to the default WSL distribution, which is Ubuntu. |
 | Ubuntu password for `sudo` | Not set. From Windows: `wsl -d Ubuntu -u root passwd manue` |
-| Ollama, Node | Not installed. Needed in Phases 3 and 6. |
+| Ollama 0.40.26 on Windows, with `ministral-3:14b` (9.1 GB) | Working. Cloud features are off (`OLLAMA_NO_CLOUD=1`). It listens on this computer only, and containers reach it through `host.docker.internal`. It starts with Windows. |
+| Node | Not installed. Needed in Phase 6. |
 
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md). A sixth, the runbook that is current but wrong, is in [docs/learning/phase-3-runbooks.md](docs/learning/phase-3-runbooks.md) and is needed before step 4.
 2. Review and merge the pull request for `live-investigation`.
-3. Phase 3, step 4: AI diagnosis with checked citations. It needs Ollama and one model (7 to 14 GB), which the developer has to agree to first.
+3. Phase 3, step 4: AI diagnosis with checked citations. Ollama and the model are ready. Set the context size in each request, because Ollama's default on this card is only 4,096 tokens and its OpenAI-compatible API cannot change it.
 
 ## Decisions
 
@@ -135,6 +142,7 @@ Changed during Phase 2:
 
 Changed during Phase 3:
 
+- Development starts with `ministral-3:14b`, chosen by the developer, and not with `qwen3.5:9b`. It leaves less memory for context. The evaluation will still compare models.
 - Accounts and login live in their own `auth` module and not in `core`, because they have tables and rules of their own.
 - `users` gains a name, so that timelines can show who made a change without showing an email address.
 - `ops-control` needs a token as well as its own network. The architecture relied on separate credentials and networks without saying how callers prove who they are.
@@ -153,6 +161,5 @@ Changed during Phase 3:
 - The live fault tests do not run in CI.
 - How well runbook search works in general. It has been measured on three similar cases, with runbooks and faults by the same author.
 - Each fault has one recording, from one moment. How the evidence looks at other times is tested only with made-up readings.
-- Licences for `qwen3.5` and `gemma4` need checking before use.
 - Some AWS prices are estimates (marked in the plan).
 - Whether Amazon RDS supports PostgreSQL 18 with pgvector 1.0.
