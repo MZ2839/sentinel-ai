@@ -61,7 +61,10 @@ def session_factory(engine: Engine) -> sessionmaker[Session]:
         # A test that leaves a session open would otherwise make this wait forever.
         connection.execute(text("SET LOCAL lock_timeout = '5s'"))
         connection.execute(
-            text("TRUNCATE incidents, incident_events, users, user_sessions, audit_log")
+            text(
+                "TRUNCATE incidents, incident_events, users, user_sessions, audit_log,"
+                " knowledge_documents, document_chunks"
+            )
         )
     return build_session_factory(engine)
 
