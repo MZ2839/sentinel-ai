@@ -9,6 +9,7 @@ import subprocess
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
 import httpx2
 import pytest
@@ -26,7 +27,57 @@ SCENARIOS = load_scenarios()
 
 
 INJECTOR = ["docker", "compose", "-f", "compose.demo.yaml", "exec", "-T", "fault-injector"]
-ON_TELEMETRY_NETWORK = ["docker", "run", "--rm", "--network", "kookaburra-telemetry"]
+
+
+def run_python(network: str, script: str) -> object:
+    """Run a script in a new container on one network, and return the JSON that it prints."""
+    # --env-file supplies the operations token without showing it in the process list.
+    container = ["docker", "run", "--rm", "--network", network, "--env-file", ".env"]
+    result = subprocess.run(
+        [*container, "kookaburra-parcels", "python", "-c", script],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    return json.loads(result.stdout)
+
+
+def resume_worker() -> object:
+    """Ask for the repair from the network where Sentinel's worker will run."""
+    return run_python(
+        "kookaburra-control",
+        """
+import os, httpx2
+headers = {"Authorization": "Bearer " + os.environ["DEMO_OPS_TOKEN"]}
+print(httpx2.post("http://ops-control:8200/actions/resume_worker", headers=headers).text)
+""",
+    )
+
+
+def reachable(network: str, targets: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """Return the targets that accept a connection from a container on this network."""
+    result = run_python(
+        network,
+        f"""
+import json, socket
+from concurrent.futures import ThreadPoolExecutor
+def connects(target):
+    try:
+        socket.create_connection(tuple(target), timeout=3).close()
+        return True
+    except OSError:
+        return False
+with ThreadPoolExecutor() as pool:
+    print(json.dumps(list(pool.map(connects, {json.dumps(targets)}))))
+""",
+    )
+    return [
+        target
+        for target, connected in zip(targets, cast(list[bool], result), strict=True)
+        if connected
+    ]
 
 
 def fault(*arguments: str) -> None:
@@ -83,6 +134,18 @@ def test_fault_appears_is_distinct_and_resets(scenario: Scenario) -> None:
     wait_for(BASELINE)
 
 
+def test_resuming_repairs_a_paused_worker() -> None:
+    """The first repair, judged only by measurements. The fault itself is not reset until after."""
+    wait_for(BASELINE)
+    fault("start", "kp-q1")
+    wait_for(next(s for s in SCENARIOS if s.id == "kp-q1").symptoms)
+
+    assert resume_worker() == {"action": "resume_worker", "changed": True}
+    wait_for(BASELINE)
+    assert resume_worker() == {"action": "resume_worker", "changed": False}
+    fault("reset")
+
+
 def test_telemetry_never_mentions_the_simulation() -> None:
     """Runs last, so it covers everything recorded while the faults above were active."""
     forbidden = r"kp-|fault|inject|scenario|simulat"
@@ -107,32 +170,26 @@ def test_telemetry_never_mentions_the_simulation() -> None:
         assert re.findall(forbidden, response.text, re.IGNORECASE) == [], path
 
 
-def test_the_telemetry_network_cannot_reach_the_controls() -> None:
-    """Connects from where the investigator will run, including through the host."""
-    targets = [
-        ("prometheus", 9090),
-        ("loki", 3100),
-        ("fault-injector", 8900),
-        ("host.docker.internal", 8900),
-        ("parcels-redis", 6379),
-        ("host.docker.internal", 6379),
-    ]
-    script = f"""
-import json, socket
-def reachable(target):
-    try:
-        socket.create_connection(target, timeout=2).close()
-        return True
-    except OSError:
-        return False
-print(json.dumps([reachable(tuple(t)) for t in {json.dumps(targets)}]))
-"""
-    result = subprocess.run(
-        [*ON_TELEMETRY_NETWORK, "kookaburra-parcels", "python", "-c", script],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    # The first two prove that the check itself works.
-    assert json.loads(result.stdout) == [True, True, False, False, False, False]
+SENSITIVE = [
+    ("fault-injector", 8900),
+    ("host.docker.internal", 8900),
+    ("parcels-redis", 6379),
+    ("host.docker.internal", 6379),
+]
+OPERATIONS = [("ops-control", 8200), ("host.docker.internal", 8200)]
+
+
+# The expected targets also prove that the check itself works.
+@pytest.mark.parametrize(
+    ("network", "expected"),
+    [
+        ("kookaburra-telemetry", [("prometheus", 9090), ("loki", 3100)]),
+        ("kookaburra-control", [("ops-control", 8200)]),
+    ],
+)
+def test_sentinels_networks_reach_only_what_they_should(
+    network: str, expected: list[tuple[str, int]]
+) -> None:
+    """Connects from where Sentinel will run, including through the host."""
+    targets = [("prometheus", 9090), ("loki", 3100), *OPERATIONS, *SENSITIVE]
+    assert reachable(network, targets) == expected
