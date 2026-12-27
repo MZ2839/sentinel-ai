@@ -33,9 +33,20 @@ def test_the_last_minute_is_compared_with_what_was_usual(
     assert summarise(readings(*recent), EARLIER, END, min_change=0.5).verdict is verdict
 
 
-def test_it_says_when_the_change_began() -> None:
-    summary = summarise(readings(*[2.0] * 10, *[0.0] * 10), EARLIER, END, 0.5)
-    assert summary.changed_at == END - STEP * 9
+@pytest.mark.parametrize(
+    ("recent", "readings_ago"),
+    [
+        ([2.0] * 10 + [0.0] * 10, 9),
+        ([2.0] * 4 + [0.0] + [2.0] * 10 + [0.0] * 5, 4),  # a brief dip that recovered is not it
+        ([2.0] * 10 + [0.0] * 4 + [2.0] + [0.0] * 5, 9),  # one usual reading does not end it
+        ([2.0] * 10 + [20.0] * 5 + [0.0] * 5, 4),  # a rise is not the start of a fall
+        ([2.0] * 10 + [0.0] * 8 + [2.0] * 2, 9),  # recovering, but not for a whole minute yet
+    ],
+)
+def test_it_says_when_the_change_began(recent: list[float], readings_ago: int) -> None:
+    summary = summarise(readings(*recent), EARLIER, END, 0.5)
+    assert summary.verdict is Verdict.LOWER
+    assert summary.changed_at == END - STEP * readings_ago
 
 
 def test_a_metric_that_stops_is_a_finding_and_not_a_zero() -> None:
