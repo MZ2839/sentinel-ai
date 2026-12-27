@@ -7,9 +7,12 @@ from typing import NamedTuple
 
 from sentinel.evidence.catalogue import METRICS, Metric
 from sentinel.evidence.items import EvidenceItem, EvidenceKind, Window, clock, describe
-from sentinel.evidence.sources import EvidenceSource, Period, Point
+from sentinel.evidence.sources import STEP_SECONDS, EvidenceSource, Period, Point
 
 NOW = timedelta(minutes=1)
+# Two readings missed in a row. Without this, one reading from just before a metric stopped would
+# be averaged alone and could look usual.
+STOPPED = timedelta(seconds=2 * STEP_SECONDS)
 # Two minutes of readings. With fewer, "usual" would be a guess.
 MIN_EARLIER_POINTS = 8
 
@@ -39,7 +42,8 @@ def summarise(
     recent: list[Point], earlier: list[Point], end: datetime, min_change: float
 ) -> MetricSummary:
     latest = [point.value for point in recent if point.at > end - NOW]
-    now = fmean(latest) if latest else None
+    still_reported = any(point.at > end - STOPPED for point in recent)
+    now = fmean(latest) if still_reported else None
     usual = _usual_range([point.value for point in earlier])
 
     if now is None:

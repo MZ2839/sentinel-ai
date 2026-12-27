@@ -45,6 +45,17 @@ def test_a_metric_that_stops_is_a_finding_and_not_a_zero() -> None:
     assert summary.changed_at == END - timedelta(minutes=2)
 
 
+@pytest.mark.parametrize(
+    ("seconds_ago", "verdict"),
+    [(0, Verdict.USUAL), (15, Verdict.USUAL), (30, Verdict.MISSING), (45, Verdict.MISSING)],
+)
+def test_one_old_reading_does_not_stand_for_the_last_minute(
+    seconds_ago: int, verdict: Verdict
+) -> None:
+    recent = readings(*[2.0] * 20, end=END - timedelta(seconds=seconds_ago))
+    assert summarise(recent, EARLIER, END, 0.5).verdict is verdict
+
+
 @pytest.mark.parametrize("recent", [[], readings(5.0)])
 def test_without_enough_history_nothing_is_claimed(recent: list[Point]) -> None:
     summary = summarise(recent, [], END, 0.5)
