@@ -113,6 +113,15 @@ services:
       - +lpush
       - +set
       - +del
+      # Repairs only. %W means write without reading, and deleting is the only write allowed.
+      - --user
+      - ops
+      - "on"
+      - ">${DEMO_REDIS_OPS_PASSWORD:?See .env.example}"
+      - "%W~notifier:paused"
+      - +@connection
+      - -@dangerous
+      - +del
     networks: [company]
     healthcheck:
       # Any reply will do. No user is allowed in without a password, including this check.
@@ -120,6 +129,21 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  # --- Repairs. Sentinel asks this service to carry out approved actions. ---
+  ops-control:
+    <<: *python
+    command: ["python", "-m", "kookaburra.ops_control"]
+    environment:
+      REDIS_URL: redis://ops:${DEMO_REDIS_OPS_PASSWORD}@parcels-redis:6379/0
+      OPS_TOKEN: ${DEMO_OPS_TOKEN:?See .env.example}
+    # No published port, for the same reason as the fault injector below.
+    networks: [company, control]
+    depends_on:
+      parcels-redis: { condition: service_healthy }
+    healthcheck:
+      <<: *python-health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8200/health', timeout=3)"]
 
   # --- The simulation. The investigator must never reach these two. ---
   # The injector publishes no port. Docker Desktop lets any container reach published ports
@@ -148,7 +172,7 @@ services:
       <<: *python-health
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8900/health', timeout=3)"]
 
-  # --- Telemetry: the only part the investigator will be connected to ---
+  # --- Telemetry: where the investigator gets its evidence ---
   prometheus:
     <<: *hardening
     image: prom/prometheus:v3.17.0
@@ -194,9 +218,11 @@ services:
 
 networks:
   company:
-  # A fixed name, so that Sentinel's worker can join this network and only this one.
+  # Fixed names, so that Sentinel's worker can join these two networks and no others.
   telemetry:
     name: kookaburra-telemetry
+  control:
+    name: kookaburra-control
 
 volumes:
   db-data:
