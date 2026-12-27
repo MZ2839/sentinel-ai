@@ -17,6 +17,7 @@ dependencies = [
 ]
 
 [project.scripts]
+sentinel-runbooks = "sentinel.knowledge.cli:run"
 sentinel-user = "sentinel.auth.cli:run"
 
 [dependency-groups]
