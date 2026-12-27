@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 27 December 2026
-**Current phase:** Phase 3, the first complete investigation. Steps 1 and 2 of 5 are merged. Step 3a is on the branch `evidence-metrics-logs`.
+**Current phase:** Phase 3, the first complete investigation. Steps 1, 2 and 3a are merged. Step 3b is on the branch `runbooks`.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -32,13 +32,20 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 |---|---|
 | 1. Login and roles | Merged. See [the guide](docs/learning/phase-3-login.md). |
 | 2. `ops-control`, which can resume the worker | Merged. Sentinel does not call it yet. See [the guide](docs/learning/phase-3-ops-control.md). |
-| 3a. Evidence from metrics and logs | Tested against recordings of all three faults. Nothing uses it yet. See [the guide](docs/learning/phase-3-evidence.md). |
-| 3b. Runbooks, and search over them | Planned |
+| 3a. Evidence from metrics and logs | Merged. Nothing uses it yet. See [the guide](docs/learning/phase-3-evidence.md). |
+| 3b. Runbooks, and search over them | Tested with the three reports and their recordings. Nothing uses it yet. See [the guide](docs/learning/phase-3-runbooks.md). |
 | 3c. Evidence stored with each investigation | Planned |
 | 4. AI diagnosis with checked citations (needs Ollama) | Planned |
 | 5. Approval, action and measured verification | Planned |
 
 ## Test results
+
+27 December 2026, runbooks and search:
+
+- 289 platform tests passed: 212 unit and 77 integration. Ruff and Pyright (strict): no errors.
+- First run, searching with the incident report alone as designed: none of the three needed runbooks was found. The expected runbooks were not changed. The search now also uses unusual metrics and log lines, and all three are found.
+- The needed runbooks came 3rd, 5th and 2nd of 11, and six are returned. A trial with one more similar runbook moved the 5th to 6th, so there is little to spare.
+- Tried in real containers with temporary databases: runbooks load at start, loading again changes nothing, and with a badly written runbook the API still starts while `docker compose up` reports the error.
 
 27 December 2026, evidence from metrics and logs:
 
@@ -87,9 +94,9 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 
 ## Next steps
 
-1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
-2. Review and merge the pull request for `evidence-metrics-logs`.
-3. Phase 3, step 3b: runbooks and search. Ollama and one model (7 to 14 GB) are needed from step 4.
+1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md). A sixth, the runbook that is current but wrong, is in [docs/learning/phase-3-runbooks.md](docs/learning/phase-3-runbooks.md) and is needed before step 4.
+2. Review and merge the pull request for `runbooks`.
+3. Phase 3, step 3c: evidence stored with each investigation. Ollama and one model (7 to 14 GB) are needed from step 4.
 
 ## Decisions
 
@@ -115,12 +122,14 @@ Changed during Phase 3:
 - `ops-control` needs a token as well as its own network. The architecture relied on separate credentials and networks without saying how callers prove who they are.
 - `ops-control` starts with one action. The others arrive with the faults that need them.
 - Step 3 is split into three parts, so that each can be reviewed alone.
+- Runbooks are searched with the incident report and the unusual evidence together, not with the report alone. This means that metrics and logs must be collected first.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
 ## Not yet verified
 
 - Token use per investigation is an assumption.
 - The live fault tests do not run in CI.
+- How well runbook search works in general. It has been measured on three similar cases, with runbooks and faults by the same author.
 - Each fault has one recording, from one moment. How the evidence looks at other times is tested only with made-up readings.
 - Licences for `qwen3.5` and `gemma4` need checking before use.
 - Some AWS prices are estimates (marked in the plan).

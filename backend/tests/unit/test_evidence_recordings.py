@@ -71,6 +71,14 @@ def test_a_crashing_worker_names_the_same_message_every_time() -> None:
     assert "KeyError: 'recipient_email'" in failed
 
 
+def test_only_changes_and_errors_are_marked_as_unusual() -> None:
+    assert not [item.headline for item in replay("healthy")[: len(Metric)] if item.unusual]
+    unusual = {item.headline: item.unusual for item in replay("kp-q1")}
+    assert unusual["Notifications waiting in the queue."]
+    assert unusual['notifier-worker log, info: "consumption_paused"']
+    assert not unusual['notifier-worker log, info: "heartbeat"']
+
+
 @pytest.mark.parametrize("name", ["healthy", "kp-q3"])
 def test_nothing_is_reported_as_an_error_when_nothing_failed(name: str) -> None:
     assert not [text for text in logs(name) if " log, error" in text or " log, critical" in text]

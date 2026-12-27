@@ -34,11 +34,21 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
+  # Loads the runbooks each time. The API starts even if this fails, because a mistake in one
+  # runbook must not stop people from reporting incidents.
+  runbooks:
+    <<: *backend
+    command: ["sentinel-runbooks", "load", "/knowledge"]
+    volumes: ["./knowledge:/knowledge:ro"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   api:
     <<: *backend
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
+      runbooks: { condition: service_completed_successfully, required: false }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
       interval: 10s

@@ -1,6 +1,6 @@
 # Sentinel AI: Architecture
 
-**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login, `ops-control` and evidence from metrics and logs (Phase 3, steps 1 to 3a) are built. [PROGRESS.md](PROGRESS.md) has the current state.
+**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login, `ops-control`, evidence from metrics and logs, and runbook search (Phase 3, steps 1 to 3b) are built. [PROGRESS.md](PROGRESS.md) has the current state.
 **Last updated:** 27 December 2026
 **Companion document:** [PROJECT_PLAN.md](PROJECT_PLAN.md) covers scope, schedule and costs.
 
@@ -254,12 +254,13 @@ Each provider is marked local or external. **External providers are refused unle
 
 ## 8. Retrieval
 
-1. Markdown runbooks are split by heading, with title, service and version kept as metadata.
-2. PostgreSQL full-text search and pgvector each return candidates.
-3. Reciprocal Rank Fusion merges the two lists.
-4. The top results become evidence, with document version and section recorded.
+1. Markdown runbooks are split by heading, with title, service and version kept as metadata. Changed text needs a new version, and old versions are kept but never searched.
+2. The search words are the incident report and the headline of each unusual metric or log line. With the report alone, the three runbooks needed in testing came 10th, 6th and 4th of 11, because customers and engineers use different words.
+3. PostgreSQL full-text search and pgvector each return candidates.
+4. Reciprocal Rank Fusion merges the two lists.
+5. The top results become evidence, with document version and section recorded.
 
-PostgreSQL's text ranking is not BM25. If keyword search proves to be the weak point, a BM25 implementation becomes an experiment. Reranking is also an experiment and is not assumed to help. Phase 3 uses full-text search only.
+PostgreSQL's text ranking is not BM25. If keyword search proves to be the weak point, a BM25 implementation becomes an experiment. Reranking is also an experiment and is not assumed to help. Phase 3 uses full-text search only, so step 4 arrives in Phase 4.
 
 ## 9. Database
 
@@ -419,6 +420,8 @@ erDiagram
         uuid id PK
         text slug
         int version
+        text title
+        uuid service_id FK
         text content_hash
         text status
     }
@@ -426,6 +429,7 @@ erDiagram
         uuid id PK
         uuid document_id FK
         int position
+        text heading
         text content
         tsvector search_text
         vector embedding
@@ -456,7 +460,8 @@ erDiagram
 | `evidence (investigation_id)` | Loading a diagnosis |
 | `remediation_requests (status, expires_at)` | Pending approvals and expiry |
 | `knowledge_documents (slug, version)`, unique | Document versions |
-| `document_chunks` GIN on `search_text`, HNSW on `embedding` | Hybrid search. HNSW can wait until the collection is large enough to need it. |
+| `knowledge_documents (slug)`, unique where current | One current version of each runbook |
+| `document_chunks` GIN on `search_text`, HNSW on `embedding` | Hybrid search. HNSW can wait until the collection is large enough to need it. The `embedding` column arrives in Phase 4. |
 
 **Transaction boundaries**
 

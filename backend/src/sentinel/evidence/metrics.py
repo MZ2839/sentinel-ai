@@ -94,7 +94,8 @@ def collect_metric(source: EvidenceSource, metric: Metric, window: Window) -> Ev
     lines.append(f"One reading a minute: {_readings(recent, window.recent)}.")
 
     reference = f"Prometheus: {definition.query} ({describe(window.recent)} UTC)"
-    return EvidenceItem(EvidenceKind.METRIC, reference, "\n".join(lines))
+    unusual = summary.verdict not in {Verdict.USUAL, Verdict.UNKNOWN}
+    return EvidenceItem(EvidenceKind.METRIC, reference, "\n".join(lines), unusual)
 
 
 def _readings(points: list[Point], period: Period) -> str:

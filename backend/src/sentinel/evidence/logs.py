@@ -13,6 +13,7 @@ LINES_READ = 20
 EXAMPLES = 2
 MAX_VALUE_LENGTH = 240
 _LEVELS = ("critical", "error", "warning", "info", "debug")
+_FAILURES = {"critical", "error"}
 _NOT_DETAILS = {"event", "level", "timestamp"}
 
 
@@ -62,7 +63,7 @@ def collect_logs(source: EvidenceSource, service: Service, window: Window) -> li
     if not recent:
         # Silence can matter as much as an error, so it is evidence too.
         note = f"{service} wrote no log lines from {describe(window.recent)} UTC."
-        items.insert(0, EvidenceItem(EvidenceKind.LOG, reference, note))
+        items.insert(0, EvidenceItem(EvidenceKind.LOG, reference, note, unusual=True))
     if len(kinds) > MAX_KINDS:
         note = f"{service} has {len(kinds) - MAX_KINDS} more kinds of log line, not shown here."
         items.append(EvidenceItem(EvidenceKind.LOG, reference, note))
@@ -84,7 +85,8 @@ def _describe(
         content.append(f"First at {clock(lines[0].at)} UTC.")
     content += _details(lines)
     reference = f"Loki: {log_query(service, kind.level, kind.event)} ({describe(period)} UTC)"
-    return EvidenceItem(EvidenceKind.LOG, reference, "\n".join(content))
+    unusual = kind.level in _FAILURES or kind.change in {Change.NEW, Change.STOPPED}
+    return EvidenceItem(EvidenceKind.LOG, reference, "\n".join(content), unusual)
 
 
 def _rate(lines: int, period: Period) -> str:

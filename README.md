@@ -17,7 +17,8 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Simulated company with metrics, logs and three reversible faults | Working |
 | Operations service that can carry out one repair and nothing else | Working, not connected to Sentinel yet |
 | Evidence from metrics and logs, compared with what was usual | Working |
-| Runbook search, AI diagnosis, approval and verified fixes | Next |
+| Runbook search, using the report and whatever the metrics and logs show to be unusual | Working |
+| AI diagnosis, approval and verified fixes | Next |
 | Evaluation against baselines, with confidence intervals | Planned |
 | Web interface | Planned |
 
@@ -75,6 +76,7 @@ In each fault customers see late emails and the queue grows. The investigator ha
 | Faults are defined as queries, so tests can check that each one appears, is distinct and resets | [scenarios/](scenarios/README.md) |
 | Tests check that telemetry never reveals the simulation, and that the investigator's network cannot reach the fault injector | [test_live.py](demo/tests/live/test_live.py) |
 | Evidence tests replay real recordings of each fault, with the expected findings written first | [test_evidence_recordings.py](backend/tests/unit/test_evidence_recordings.py) |
+| Runbooks are versioned, and changed text under an old version is refused, so a citation always points to what it quoted | [service.py](backend/src/sentinel/knowledge/service.py) |
 | The repair service's database user can only delete one flag, so a bug in it cannot cause a fault | [ops_control.py](demo/src/kookaburra/ops_control.py) |
 | No component can use the Docker socket, including log collection | [compose.demo.yaml](compose.demo.yaml) |
 
@@ -82,7 +84,7 @@ In each fault customers see late emails and the queue grows. The investigator ha
 
 | Suite | Tests | Runs in CI |
 |---|---|---|
-| Platform, unit and PostgreSQL integration | 203 | Yes |
+| Platform, unit and PostgreSQL integration | 289 | Yes |
 | Simulated company, unit | 37 | Yes |
 | Live faults and the first repair, in the running stack | 7 | No, they take about 4 minutes and run locally |
 
@@ -165,4 +167,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md): guided tour of login and roles
 - [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md): guided tour of the operations service
 - [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md): guided tour of evidence from metrics and logs
+- [docs/learning/phase-3-runbooks.md](docs/learning/phase-3-runbooks.md): guided tour of runbooks and search
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief
