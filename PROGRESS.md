@@ -1,7 +1,7 @@
 # Progress
 
-**Last updated:** 26 December 2026
-**Current phase:** Phase 3, the first complete investigation. Step 1 of 5 is merged. Step 2 is finished on the branch `ops-control` and waits for its pull request.
+**Last updated:** 27 December 2026
+**Current phase:** Phase 3, the first complete investigation. Steps 1 and 2 of 5 are merged. Step 3a is on the branch `evidence-metrics-logs`.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -31,12 +31,21 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | Step | State |
 |---|---|
 | 1. Login and roles | Merged. See [the guide](docs/learning/phase-3-login.md). |
-| 2. `ops-control`, which can resume the worker | Tested. Sentinel does not call it yet. See [the guide](docs/learning/phase-3-ops-control.md). |
-| 3. Evidence from Prometheus, Loki and runbooks | Planned |
+| 2. `ops-control`, which can resume the worker | Merged. Sentinel does not call it yet. See [the guide](docs/learning/phase-3-ops-control.md). |
+| 3a. Evidence from metrics and logs | Tested against recordings of all three faults. Nothing uses it yet. See [the guide](docs/learning/phase-3-evidence.md). |
+| 3b. Runbooks, and search over them | Planned |
+| 3c. Evidence stored with each investigation | Planned |
 | 4. AI diagnosis with checked citations (needs Ollama) | Planned |
 | 5. Approval, action and measured verification | Planned |
 
 ## Test results
+
+27 December 2026, evidence from metrics and logs:
+
+- 252 platform tests passed: 197 unit and 55 integration. Ruff and Pyright (strict): no errors.
+- Recordings were made of a healthy system and of each fault, about 90 seconds after it started. The expected findings were written first.
+- On the first run, 11 of the 13 recording tests passed. The other two found a real error: just after emails stopped, one old reading was averaged alone and the email delay was called usual. The code was corrected and the expected findings were not changed.
+- A second set of recordings, made 35 seconds later and not kept, gave the expected email delay for `kp-q1` and `kp-q2`.
 
 27 December 2026, operations service:
 
@@ -78,9 +87,9 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 
 ## Next steps
 
-1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1.
-2. Open, review and merge the pull request for `ops-control`.
-3. Phase 3, step 3: evidence from Prometheus, Loki and runbooks. Ollama and one model (7 to 14 GB) are needed from step 4.
+1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
+2. Review and merge the pull request for `evidence-metrics-logs`.
+3. Phase 3, step 3b: runbooks and search. Ollama and one model (7 to 14 GB) are needed from step 4.
 
 ## Decisions
 
@@ -105,12 +114,14 @@ Changed during Phase 3:
 - `users` gains a name, so that timelines can show who made a change without showing an email address.
 - `ops-control` needs a token as well as its own network. The architecture relied on separate credentials and networks without saying how callers prove who they are.
 - `ops-control` starts with one action. The others arrive with the faults that need them.
+- Step 3 is split into three parts, so that each can be reviewed alone.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
 ## Not yet verified
 
 - Token use per investigation is an assumption.
 - The live fault tests do not run in CI.
+- Each fault has one recording, from one moment. How the evidence looks at other times is tested only with made-up readings.
 - Licences for `qwen3.5` and `gemma4` need checking before use.
 - Some AWS prices are estimates (marked in the plan).
 - Whether Amazon RDS supports PostgreSQL 18 with pgvector 1.0.

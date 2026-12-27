@@ -1,0 +1,93 @@
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sentinel.evidence.catalogue import Service
+from sentinel.evidence.items import Window
+from sentinel.evidence.logs import MAX_KINDS, collect_logs
+from sentinel.evidence.sources import EventCount, LogLine, Period, Point
+
+END = datetime(2026, 12, 27, 10, 0, tzinfo=UTC)
+WINDOW = Window.ending(END)
+
+
+class FakeLogs:
+    def __init__(
+        self,
+        recent: dict[tuple[str, str], int],
+        earlier: dict[tuple[str, str], int],
+        lines: list[dict[str, Any]] | None = None,
+    ) -> None:
+        self._counts = {WINDOW.recent: recent, WINDOW.earlier: earlier}
+        self._lines = lines or [{}]
+
+    def metric(self, metric: object, period: Period) -> list[Point]:
+        raise NotImplementedError
+
+    def event_counts(self, service: Service, period: Period) -> list[EventCount]:
+        return [EventCount(*key, lines) for key, lines in self._counts[period].items()]
+
+    def newest_lines(
+        self, service: Service, level: str, event: str, period: Period, limit: int
+    ) -> list[LogLine]:
+        first = END - timedelta(seconds=len(self._lines))
+        return [LogLine(first + timedelta(seconds=i), f) for i, f in enumerate(self._lines)]
+
+
+def contents(source: FakeLogs) -> list[str]:
+    return [item.content for item in collect_logs(source, Service.NOTIFIER_WORKER, WINDOW)]
+
+
+def test_the_most_telling_lines_come_first() -> None:
+    recent = {("info", "sent"): 600, ("info", "paused"): 1, ("error", "failed"): 9}
+    earlier = {("info", "sent"): 2400, ("info", "resumed"): 1, ("error", "failed"): 1}
+    found = contents(FakeLogs(recent, earlier))
+    assert ['"failed"' in found[0], '"resumed"' in found[1], '"paused"' in found[2]] == [True] * 3
+    assert "9 in 10 minutes. Before that: 1 in 60 minutes." in found[0]
+    assert "have stopped" in found[1]
+    assert "is new" in found[2]
+    assert "also appeared earlier" in found[3]
+
+
+def test_nothing_is_called_new_when_there_is_no_history() -> None:
+    [found] = contents(FakeLogs({("info", "paused"): 1}, {}))
+    assert "no earlier logs" in found
+    assert "new" not in found
+    assert "Before that" not in found
+
+
+def test_what_lines_share_is_said_once() -> None:
+    lines = [{"event": "failed", "message_id": "abc", "attempt": n} for n in range(1, 5)]
+    [found] = contents(FakeLogs({("error", "failed"): 4}, {("info", "x"): 1}, lines))[:1]
+    assert found.count("message_id=abc") == 1
+    assert "The same in the newest 4: message_id=abc." in found
+    assert found.endswith("09:59:58 UTC attempt=3\n09:59:59 UTC attempt=4")
+    assert "First at 09:59:56 UTC." in found
+
+
+def test_long_text_keeps_its_last_line() -> None:
+    trace = "Traceback (most recent call last):\n" + "  File x\n" * 100 + "KeyError: 'email'"
+    [found] = contents(FakeLogs({("error", "failed"): 1}, {}, [{"exception": trace}]))
+    assert "Traceback" in found
+    assert "KeyError: 'email'" in found
+    assert len(found) < 500
+
+
+def test_silence_is_reported() -> None:
+    found = contents(FakeLogs({}, {("info", "sent"): 2400}))
+    assert "wrote no log lines" in found[0]
+    assert "have stopped" in found[1]
+
+
+def test_a_line_that_has_stopped_keeps_its_time_and_details() -> None:
+    earlier = {("info", "paused"): 1, ("info", "sent"): 2400}
+    found = contents(FakeLogs({("info", "beat"): 40}, earlier, [{"by": "sam"}]))
+    [paused] = [text for text in found if '"paused"' in text]
+    assert "0 in 10 minutes. Before that: 1 in 60 minutes." in paused
+    assert "09:59:59 UTC by=sam" in paused
+
+
+def test_leaving_something_out_is_admitted() -> None:
+    kinds = {("info", f"event {n}"): 1 for n in range(MAX_KINDS + 3)}
+    found = contents(FakeLogs(kinds, {}))
+    assert len(found) == MAX_KINDS + 1
+    assert "3 more kinds" in found[-1]

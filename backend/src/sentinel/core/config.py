@@ -17,3 +17,14 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "console"] = "json"
+
+
+class TelemetrySettings(BaseSettings):
+    """Separate from the main settings, so that reading evidence needs no database password."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="SENTINEL_", env_file=("../.env", ".env"), extra="ignore"
+    )
+
+    prometheus_url: str = "http://localhost:9090"
+    loki_url: str = "http://localhost:3100"

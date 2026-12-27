@@ -1,7 +1,7 @@
 # Sentinel AI: Architecture
 
-**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login and `ops-control` (Phase 3, steps 1 and 2) are built. [PROGRESS.md](PROGRESS.md) has the current state.
-**Last updated:** 26 December 2026
+**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login, `ops-control` and evidence from metrics and logs (Phase 3, steps 1 to 3a) are built. [PROGRESS.md](PROGRESS.md) has the current state.
+**Last updated:** 27 December 2026
 **Companion document:** [PROJECT_PLAN.md](PROJECT_PLAN.md) covers scope, schedule and costs.
 
 ## 1. Design principles
@@ -118,6 +118,8 @@ sequenceDiagram
 | Retries per model call | 2 |
 | Total tokens | 60,000 |
 | Estimated cost | US$0.25 |
+
+**Collecting evidence is ordinary code.** The model will choose metrics and services by name from a fixed catalogue and never write a query. The last minute of each metric is compared with an hour that ended ten minutes ago. Logs are counted by kind inside Loki, with a few examples of each. Missing data is reported as missing and never as zero. A fault older than about 25 minutes begins to look usual, which is a known weakness of comparing with the recent past.
 
 **Escalation is decided by rules, not by the model's stated confidence**, which is unreliable. The workflow escalates when the leading cause is `unknown`, when it lacks support from at least two independent sources (for example, a metric and a log), or when no permitted action applies.
 
@@ -493,6 +495,7 @@ flowchart LR
 
 | Threat | Control |
 |---|---|
+| Harmful or wrong queries written by a model | Queries come from a fixed catalogue. Text taken from logs is quoted before it is used in one. |
 | Instructions hidden in logs or documents | Evidence is marked as data. Output must match a schema. Actions come only from the allowlist, and a human approves. |
 | Approving one action and running another | Hash of the exact request, rechecked at execution |
 | Replayed or stale approval | Expiry, and one execution per request enforced by the database |

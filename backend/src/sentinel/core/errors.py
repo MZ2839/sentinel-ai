@@ -33,3 +33,9 @@ class PermissionDeniedError(SentinelError):
 
 class TooManyAttemptsError(SentinelError):
     code = "too_many_attempts"
+
+
+class EvidenceSourceError(SentinelError):
+    """Prometheus or Loki could not be read. This is not the same as finding nothing."""
+
+    code = "evidence_source_unavailable"
