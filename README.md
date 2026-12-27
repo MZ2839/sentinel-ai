@@ -15,6 +15,7 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Incident API with enforced state transitions and an append-only timeline | Working |
 | Login with three roles, and an append-only audit log | Working |
 | Simulated company with metrics, logs and three reversible faults | Working |
+| Operations service that can carry out one repair and nothing else | Working, not connected to Sentinel yet |
 | Evidence collection, AI diagnosis, approval and verified fixes | Next |
 | Evaluation against baselines, with confidence intervals | Planned |
 | Web interface | Planned |
@@ -72,6 +73,7 @@ In each fault customers see late emails and the queue grows. The investigator ha
 | A database trigger makes incident timelines append-only | [0001_incidents.py](backend/migrations/versions/0001_incidents.py) |
 | Faults are defined as queries, so tests can check that each one appears, is distinct and resets | [scenarios/](scenarios/README.md) |
 | Tests check that telemetry never reveals the simulation, and that the investigator's network cannot reach the fault injector | [test_live.py](demo/tests/live/test_live.py) |
+| The repair service's database user can only delete one flag, so a bug in it cannot cause a fault | [ops_control.py](demo/src/kookaburra/ops_control.py) |
 | No component can use the Docker socket, including log collection | [compose.demo.yaml](compose.demo.yaml) |
 
 ## Tests
@@ -79,8 +81,8 @@ In each fault customers see late emails and the queue grows. The investigator ha
 | Suite | Tests | Runs in CI |
 |---|---|---|
 | Platform, unit and PostgreSQL integration | 203 | Yes |
-| Simulated company, unit | 24 | Yes |
-| Live faults in the running stack | 5 | No, they take about 3 minutes and run locally |
+| Simulated company, unit | 37 | Yes |
+| Live faults and the first repair, in the running stack | 7 | No, they take about 4 minutes and run locally |
 
 Both projects are also checked by Ruff and by Pyright in strict mode.
 
@@ -159,4 +161,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-1.md](docs/learning/phase-1.md): guided tour of the backend, with interview questions
 - [docs/learning/phase-2.md](docs/learning/phase-2.md): guided tour of the simulated company and its faults
 - [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md): guided tour of login and roles
+- [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md): guided tour of the operations service
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief

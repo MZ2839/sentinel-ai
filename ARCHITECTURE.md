@@ -1,6 +1,6 @@
 # Sentinel AI: Architecture
 
-**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2) and login (Phase 3, step 1) are built. [PROGRESS.md](PROGRESS.md) has the current state.
+**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login and `ops-control` (Phase 3, steps 1 and 2) are built. [PROGRESS.md](PROGRESS.md) has the current state.
 **Last updated:** 26 December 2026
 **Companion document:** [PROJECT_PLAN.md](PROJECT_PLAN.md) covers scope, schedule and costs.
 
@@ -66,9 +66,11 @@ The demo company is a fictional parcel service, "Kookaburra Parcels". Customers 
 
 **No component has access to the Docker daemon.** `ops-control` offers a few fixed endpoints, such as resuming the worker. To restart a service, it asks the service to exit and Docker's restart policy brings it back. `fault-injector` is separate and has different credentials, so the path that repairs things cannot break them.
 
-**Not built yet.** `ops-control` arrives in Phase 3 with the first approved action. `parcels-web` waits until a fault needs it, and until then `traffic` calls the API directly.
+**Not built yet.** `parcels-web` waits until a fault needs it, and until then `traffic` calls the API directly.
 
-**Keeping the answer hidden.** Sentinel's worker will join only the `kookaburra-telemetry` network, which holds Prometheus and Loki. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`. The simulation lab in Phase 6 will need a new, authenticated route to it.
+**Keeping the answer hidden.** Sentinel's worker will join two of the demo company's networks and no others: `kookaburra-telemetry`, which holds Prometheus and Loki, and `kookaburra-control`, which holds only `ops-control`. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`. The simulation lab in Phase 6 will need a new, authenticated route to it.
+
+**Carrying out repairs.** `ops-control` has one route for each action, and so far only `resume_worker`. It needs a secret token, and its Redis user can only delete the pause flag. A fault in its code therefore cannot pause the worker, read a message or empty the queue. It reports what it did and never that a problem is solved.
 
 **Collecting logs.** Services write JSON logs to a shared volume, which Alloy mounts read-only. Reading container output directly would need the Docker socket.
 
@@ -498,6 +500,7 @@ flowchart LR
 | Password guessing | Five failures for one email block it for 15 minutes. The same answer is given whether or not the account exists. |
 | Another website using a signed-in browser | `SameSite=Strict` cookie, and changes are refused when the browser's `Sec-Fetch-Site` label shows another origin |
 | An endpoint added without protection | A test checks every route in the app |
+| A repair service that is misused or has a bug | Fixed routes and no free-form input, a secret token, no published port, and a Redis user that can only delete the pause flag |
 | Private logs sent to a cloud provider | External providers off by default, redaction, every call recorded |
 | Runaway cost or loops | The limits in section 3 |
 | Secrets in Git | `.env` ignored, `.env.example` with placeholders, secret scanning in CI |
