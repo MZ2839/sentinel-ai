@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 26 December 2026
-**Current phase:** Phase 3, the first complete investigation. Step 1 of 5 is finished on the branch `login-and-roles` and waits for its pull request.
+**Current phase:** Phase 3, the first complete investigation. Step 1 of 5 is merged. Step 2 is finished on the branch `ops-control` and waits for its pull request.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -30,13 +30,20 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 
 | Step | State |
 |---|---|
-| 1. Login and roles | Tested. See [the guide](docs/learning/phase-3-login.md). |
-| 2. `ops-control`, which can resume the worker | Planned |
+| 1. Login and roles | Merged. See [the guide](docs/learning/phase-3-login.md). |
+| 2. `ops-control`, which can resume the worker | Tested. Sentinel does not call it yet. See [the guide](docs/learning/phase-3-ops-control.md). |
 | 3. Evidence from Prometheus, Loki and runbooks | Planned |
 | 4. AI diagnosis with checked citations (needs Ollama) | Planned |
 | 5. Approval, action and measured verification | Planned |
 
 ## Test results
+
+27 December 2026, operations service:
+
+- 37 unit tests passed for the simulated company. Ruff and Pyright (strict): no errors.
+- 7 live tests passed in 4 minutes 24 seconds. The network tests were then made faster and passed again.
+- First repair: `kp-q1` was started, the worker was resumed through `ops-control`, and every baseline measurement recovered without a reset.
+- Wrong repair, tried by hand: the same action during `kp-q2` was accepted, reported no change, and the queue grew from 39 to 82 in about 15 seconds.
 
 26 December 2026, login and roles:
 
@@ -64,16 +71,16 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | WSL 3.0.5, Ubuntu 26.04, Docker Desktop 4.103.0, Git, uv | Working |
 | Test database `sentinel_test` | Created |
 | Pushing to GitHub | Working, with a deploy key limited to this repository |
-| Demo passwords in `.env` | Added, randomly generated |
+| Demo passwords and the operations token in `.env` | Added, randomly generated |
 | Docker commands inside Ubuntu | Working. Docker Desktop connects to the default WSL distribution, which is Ubuntu. |
 | Ubuntu password for `sudo` | Not set. From Windows: `wsl -d Ubuntu -u root passwd manue` |
 | Ollama, Node | Not installed. Needed in Phases 3 and 6. |
 
 ## Next steps
 
-1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), and disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md).
-2. Open, review and merge the pull request for `login-and-roles`.
-3. Phase 3, step 2: `ops-control`. Ollama and one model (7 to 14 GB) are needed from step 4.
+1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1.
+2. Open, review and merge the pull request for `ops-control`.
+3. Phase 3, step 3: evidence from Prometheus, Loki and runbooks. Ollama and one model (7 to 14 GB) are needed from step 4.
 
 ## Decisions
 
@@ -96,6 +103,8 @@ Changed during Phase 3:
 
 - Accounts and login live in their own `auth` module and not in `core`, because they have tables and rules of their own.
 - `users` gains a name, so that timelines can show who made a change without showing an email address.
+- `ops-control` needs a token as well as its own network. The architecture relied on separate credentials and networks without saying how callers prove who they are.
+- `ops-control` starts with one action. The others arrive with the faults that need them.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
 ## Not yet verified
