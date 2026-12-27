@@ -40,8 +40,8 @@ def create_incident(session: Session, data: IncidentCreate, caller: Caller) -> I
     )
     session.add(incident)
     session.flush()  # assigns the ID that the event needs
-    _record(session, incident, EventType.CREATED, caller, {"severity": data.severity})
-    _commit(session)
+    record_event(session, incident.id, EventType.CREATED, caller, {"severity": data.severity})
+    commit_change(session)
     return incident
 
 
@@ -104,8 +104,8 @@ def update_incident(
             incident.service = _find_service(session, data.service)
 
     if changes:
-        _record(session, incident, EventType.UPDATED, caller, {"changes": changes})
-        _commit(session)
+        record_event(session, incident.id, EventType.UPDATED, caller, {"changes": changes})
+        commit_change(session)
     return incident
 
 
@@ -119,6 +119,19 @@ def transition_incident(
 ) -> Incident:
     incident = get_incident(session, incident_id)
     _check_version(incident, expected_version)
+    change_status(session, incident, target, caller, note)
+    commit_change(session)
+    return incident
+
+
+def change_status(
+    session: Session,
+    incident: Incident,
+    target: IncidentStatus,
+    caller: Caller,
+    note: str | None = None,
+) -> None:
+    """Move an incident and record it, without saving. The caller saves it with other changes."""
     ensure_transition(incident.status, target, caller.actor)
 
     previous = incident.status
@@ -131,9 +144,7 @@ def transition_incident(
         incident.resolved_at = None  # reopened
 
     payload = {"from": previous, "to": target, "note": note}
-    _record(session, incident, EventType.STATUS_CHANGED, caller, payload)
-    _commit(session)
-    return incident
+    record_event(session, incident.id, EventType.STATUS_CHANGED, caller, payload)
 
 
 def _find_service(session: Session, slug: str | None) -> MonitoredService | None:
@@ -153,16 +164,16 @@ def _check_version(incident: Incident, expected: int) -> None:
         )
 
 
-def _record(
+def record_event(
     session: Session,
-    incident: Incident,
+    incident_id: UUID,
     event_type: EventType,
     caller: Caller,
     payload: dict[str, Any],
 ) -> None:
     session.add(
         IncidentEvent(
-            incident_id=incident.id,
+            incident_id=incident_id,
             event_type=event_type,
             actor=caller.actor,
             user_id=caller.user_id,
@@ -171,7 +182,7 @@ def _record(
     )
 
 
-def _commit(session: Session) -> None:
+def commit_change(session: Session) -> None:
     """Commit, also catching changes made by a request running at the same moment."""
     try:
         session.commit()
