@@ -72,6 +72,15 @@ def test_long_text_keeps_its_last_line() -> None:
     assert len(found) < 500
 
 
+def test_text_that_the_database_cannot_store_is_replaced() -> None:
+    # Both are allowed in JSON, so a service can log them. Names and levels are untrusted too.
+    line = {"address": "sam\x00@example.com", "bad\x00name": "x", "half": "\ud83d"}
+    [found] = contents(FakeLogs({("info\x00", "sent\x00"): 1}, {}, [line]))
+    assert "\x00" not in found
+    found.encode()  # fails if half of a pair is left
+    assert "address=sam\ufffd@example.com" in found  # replaced, so a reader can see it was odd
+
+
 def test_silence_is_reported() -> None:
     found = contents(FakeLogs({}, {("info", "sent"): 2400}))
     assert "wrote no log lines" in found[0]

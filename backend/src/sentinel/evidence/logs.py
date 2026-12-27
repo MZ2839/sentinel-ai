@@ -86,7 +86,7 @@ def _describe(
     content += _details(lines)
     reference = f"Loki: {log_query(service, kind.level, kind.event)} ({describe(period)} UTC)"
     unusual = kind.level in _FAILURES or kind.change in {Change.NEW, Change.STOPPED}
-    return EvidenceItem(EvidenceKind.LOG, reference, "\n".join(content), unusual)
+    return EvidenceItem(EvidenceKind.LOG, reference, _storable("\n".join(content)), unusual)
 
 
 def _rate(lines: int, period: Period) -> str:
@@ -110,6 +110,11 @@ def _details(lines: list[LogLine]) -> list[str]:
 
 def _list(fields: dict[str, str]) -> str:
     return ", ".join(f"{key}={value}" for key, value in fields.items())
+
+
+def _storable(text: str) -> str:
+    """Replace what JSON allows and PostgreSQL refuses: NUL, and half of a surrogate pair."""
+    return text.replace("\x00", "\ufffd").encode(errors="replace").decode()
 
 
 def _shorten(value: Any) -> str:
