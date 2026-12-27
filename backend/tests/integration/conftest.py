@@ -63,7 +63,7 @@ def session_factory(engine: Engine) -> sessionmaker[Session]:
         connection.execute(
             text(
                 "TRUNCATE incidents, incident_events, users, user_sessions, audit_log,"
-                " knowledge_documents, document_chunks"
+                " knowledge_documents, document_chunks, investigations, evidence"
             )
         )
     return build_session_factory(engine)

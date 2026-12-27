@@ -43,6 +43,8 @@ class EventType(StrEnum):
     CREATED = "created"
     UPDATED = "updated"
     STATUS_CHANGED = "status_changed"
+    INVESTIGATION_STARTED = "investigation_started"
+    INVESTIGATION_FINISHED = "investigation_finished"
 
 
 class MonitoredService(Base):
