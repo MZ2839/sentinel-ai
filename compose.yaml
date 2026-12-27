@@ -3,7 +3,7 @@ name: sentinel
 x-backend: &backend
   build: ./backend
   image: sentinel-backend
-  environment:
+  environment: &backend-environment
     SENTINEL_DATABASE_URL: postgresql+psycopg://sentinel:${POSTGRES_PASSWORD:?Copy .env.example to .env first}@db:5432/sentinel
     SENTINEL_LOG_LEVEL: ${SENTINEL_LOG_LEVEL:-INFO}
     # This file serves plain HTTP to this computer only. Remove the line behind HTTPS.
@@ -56,6 +56,28 @@ services:
       retries: 5
       start_period: 5s
     restart: unless-stopped
+
+  # Carries out investigations. It joins the simulated company's telemetry network, which exists
+  # only once that company has been started, so this has to be asked for:
+  # docker compose --profile investigate up --detach --wait
+  worker:
+    <<: *backend
+    profiles: [investigate]
+    command: ["sentinel-worker"]
+    environment:
+      <<: *backend-environment
+      SENTINEL_PROMETHEUS_URL: http://prometheus:9090
+      SENTINEL_LOKI_URL: http://loki:3100
+    networks: [default, telemetry]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      runbooks: { condition: service_completed_successfully, required: false }
+    restart: unless-stopped
+
+networks:
+  telemetry:
+    name: kookaburra-telemetry
+    external: true
 
 volumes:
   db-data:
