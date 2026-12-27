@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 27 December 2026
-**Current phase:** Phase 3, the first complete investigation. Steps 1, 2, 3a and 3b are merged. Step 3c is on the branch `investigations`.
+**Current phase:** Phase 3, the first complete investigation. Steps 1 to 3 are merged. A live test of step 3 is recorded on the branch `live-investigation`.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -34,11 +34,21 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 2. `ops-control`, which can resume the worker | Merged. Sentinel does not call it yet. See [the guide](docs/learning/phase-3-ops-control.md). |
 | 3a. Evidence from metrics and logs | Merged. See [the guide](docs/learning/phase-3-evidence.md). |
 | 3b. Runbooks, and search over them | Merged. See [the guide](docs/learning/phase-3-runbooks.md). |
-| 3c. Evidence stored with each investigation | Tested, including in real containers with a healthy system. Faults were tested with a recording. See [the guide](docs/learning/phase-3-investigations.md). |
+| 3c. Evidence stored with each investigation | Merged. Tested in real containers with a healthy system and with `kp-q1` live. The other faults were tested with recordings. See [the guide](docs/learning/phase-3-investigations.md). |
 | 4. AI diagnosis with checked citations (needs Ollama) | Planned |
 | 5. Approval, action and measured verification | Planned |
 
 ## Test results
+
+27 December 2026, first investigation of a live fault:
+
+- 310 platform tests passed after the correction below: 219 unit and 91 integration. Ruff and Pyright (strict): no errors.
+- `kp-q1` was investigated once in real containers, 100 seconds after it started. It took under two seconds and gave 25 items of evidence, about 8,300 characters. What to expect was written down first.
+- As expected: email rate lower, email delay missing, queue higher, every other metric usual, and one new `consumption_paused` line. The runbook `notifier-pausing` came 3rd of 6. Nothing mentioned the simulation.
+- Not as expected: the evidence said the email rate was first unusual at 11:02:01, but the fault started at 11:04:50. One low reading, which recovered at once, was taken as the start. The recordings did not show this. It is now corrected: with the readings from that fault, the evidence says 11:05:16.
+- A healthy investigation just before it found every metric usual. Its only unusual items were four log lines from faults an hour earlier.
+- After the reset, all six baseline conditions held again.
+- The local database was upgraded from migration 0001 to 0005. It held no incidents, so this did not test upgrading real data.
 
 27 December 2026, investigations:
 
@@ -103,7 +113,7 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md). A sixth, the runbook that is current but wrong, is in [docs/learning/phase-3-runbooks.md](docs/learning/phase-3-runbooks.md) and is needed before step 4.
-2. Review and merge the pull request for `investigations`.
+2. Review and merge the pull request for `live-investigation`.
 3. Phase 3, step 4: AI diagnosis with checked citations. It needs Ollama and one model (7 to 14 GB), which the developer has to agree to first.
 
 ## Decisions
@@ -138,7 +148,7 @@ Changed during Phase 3:
 ## Not yet verified
 
 - Token use per investigation is an assumption.
-- An investigation of a live fault from start to finish. Only a healthy system and recordings have been used.
+- Live investigations of `kp-q2` and `kp-q3`. `kp-q1` has been investigated live once.
 - Whether traces of a repaired fault mislead the diagnosis. They stay in the evidence for about 70 minutes.
 - The live fault tests do not run in CI.
 - How well runbook search works in general. It has been measured on three similar cases, with runbooks and faults by the same author.
