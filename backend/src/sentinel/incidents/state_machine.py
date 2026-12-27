@@ -6,7 +6,9 @@ client cannot skip approval by asking for the Remediating state directly.
 """
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from enum import StrEnum
+from uuid import UUID
 
 from sentinel.core.errors import InvalidTransitionError
 
@@ -23,8 +25,23 @@ class IncidentStatus(StrEnum):
 
 
 class Actor(StrEnum):
-    OPERATOR = "operator"
+    OPERATOR = "operator"  # any person. Their role is checked before they get this far.
     SYSTEM = "system"
+
+
+@dataclass(frozen=True)
+class Caller:
+    """Who is making a change: a signed-in person, or the system itself."""
+
+    actor: Actor
+    user_id: UUID | None = None
+
+    @classmethod
+    def person(cls, user_id: UUID) -> "Caller":
+        return cls(Actor.OPERATOR, user_id)
+
+
+SYSTEM = Caller(Actor.SYSTEM)
 
 
 _OPERATOR = frozenset({Actor.OPERATOR})

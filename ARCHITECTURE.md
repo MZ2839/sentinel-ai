@@ -1,6 +1,6 @@
 # Sentinel AI: Architecture
 
-**Status:** Accepted. The incident API (Phase 1) and the demo company (Phase 2) are built. [PROGRESS.md](PROGRESS.md) has the current state.
+**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2) and login (Phase 3, step 1) are built. [PROGRESS.md](PROGRESS.md) has the current state.
 **Last updated:** 26 December 2026
 **Companion document:** [PROJECT_PLAN.md](PROJECT_PLAN.md) covers scope, schedule and costs.
 
@@ -259,11 +259,13 @@ PostgreSQL's text ranking is not BM25. If keyword search proves to be the weak p
 
 ## 9. Database
 
-Tables arrive with the phase that needs them. Phase 1 creates `services`, `incidents` and `incident_events`. `users` arrives with login in Phase 3.
+Tables arrive with the phase that needs them. Phase 1 creates `services`, `incidents` and `incident_events`. Phase 3 adds `users`, `user_sessions` and `audit_log` first.
 
 ```mermaid
 erDiagram
     USERS ||--o{ INCIDENTS : reports
+    USERS ||--o{ USER_SESSIONS : signs_in
+    USERS |o--o{ INCIDENT_EVENTS : makes
     SERVICES ||--o{ INCIDENTS : affects
     INCIDENTS ||--o{ INCIDENT_EVENTS : records
     INCIDENTS ||--o{ INVESTIGATIONS : has
@@ -286,8 +288,14 @@ erDiagram
     USERS {
         uuid id PK
         text email UK
+        text name
         text password_hash
         text role
+    }
+    USER_SESSIONS {
+        text token_hash PK
+        uuid user_id FK
+        timestamptz expires_at
     }
     SERVICES {
         uuid id PK
@@ -310,6 +318,7 @@ erDiagram
         uuid incident_id FK
         text event_type
         text actor
+        uuid user_id FK
         jsonb payload
         timestamptz created_at
     }
@@ -438,6 +447,7 @@ erDiagram
 |---|---|
 | `incidents (status, severity, opened_at)` | Incident list and filters |
 | `incident_events (incident_id, id)` | Timelines |
+| `audit_log (action, object_id, created_at)` | Counting recent failed logins |
 | `investigation_steps (investigation_id, sequence)`, unique | Live progress and correct order |
 | `evidence (investigation_id)` | Loading a diagnosis |
 | `remediation_requests (status, expires_at)` | Pending approvals and expiry |
@@ -484,14 +494,19 @@ flowchart LR
 | Instructions hidden in logs or documents | Evidence is marked as data. Output must match a schema. Actions come only from the allowlist, and a human approves. |
 | Approving one action and running another | Hash of the exact request, rechecked at execution |
 | Replayed or stale approval | Expiry, and one execution per request enforced by the database |
-| Stolen or misused account | Argon2 password hashing, HTTP-only session cookies, three roles: viewer, operator, approver |
+| Stolen or misused account | Argon2 password hashing, HTTP-only session cookies, three roles: viewer, operator, approver. Sessions are stored in the database, so signing out and role changes apply at once. |
+| Password guessing | Five failures for one email block it for 15 minutes. The same answer is given whether or not the account exists. |
+| Another website using a signed-in browser | `SameSite=Strict` cookie, and changes are refused when the browser's `Sec-Fetch-Site` label shows another origin |
+| An endpoint added without protection | A test checks every route in the app |
 | Private logs sent to a cloud provider | External providers off by default, redaction, every call recorded |
 | Runaway cost or loops | The limits in section 3 |
 | Secrets in Git | `.env` ignored, `.env.example` with placeholders, secret scanning in CI |
 | Faults reaching the host | No Docker socket, no privileged containers, memory and CPU limits, separate network |
 | Vulnerable dependencies | Lock files and automated checks |
 
-**Known limitation.** The code that calls the model and the code that executes approved actions run in the same worker process. This suits a demonstration. A production system would separate them so that the model-facing process holds no operational credentials.
+**Known limitations.** Checking a password uses about 64 MB, and nothing limits how many are checked at once across different emails. That needs a limit before the API is open to a network. Accounts cannot be disabled yet.
+
+The code that calls the model and the code that executes approved actions run in the same worker process. This suits a demonstration. A production system would separate them so that the model-facing process holds no operational credentials.
 
 ## 12. Repository structure
 
@@ -507,7 +522,8 @@ sentinel-ai/
 │   ├── migrations/
 │   ├── src/sentinel/
 │   │   ├── api/                 Routes and request models
-│   │   ├── core/                Settings, database, logging, login
+│   │   ├── auth/                Accounts, login sessions, permissions
+│   │   ├── core/                Settings, database, logging, audit log
 │   │   ├── incidents/           Incident service and state rules
 │   │   ├── investigations/      Workflow, steps, limits
 │   │   ├── evidence/            Live and recorded sources, summaries

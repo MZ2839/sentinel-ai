@@ -1,6 +1,9 @@
 """Database engine, sessions and the base class for models."""
 
-from sqlalchemy import Engine, MetaData, create_engine
+from datetime import UTC, datetime
+from enum import StrEnum
+
+from sqlalchemy import Engine, Enum, MetaData, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 # Predictable constraint names let migrations refer to them reliably.
@@ -15,6 +18,26 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _values(members: type[StrEnum]) -> list[str]:
+    return [member.value for member in members]
+
+
+def text_enum(enum: type[StrEnum], name: str) -> Enum:
+    """Store an enum as text with a CHECK constraint, which is easier to migrate than a PG enum."""
+    return Enum(
+        enum,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        length=32,
+        values_callable=_values,
+    )
 
 
 def build_engine(database_url: str) -> Engine:

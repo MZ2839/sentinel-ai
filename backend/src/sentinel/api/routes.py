@@ -1,15 +1,16 @@
 """HTTP routes. They translate between HTTP and the incident service and hold no rules."""
 
-from collections.abc import Iterator
 from typing import Annotated
 from uuid import UUID
 
 import structlog
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
 
+from sentinel.api.dependencies import SessionDep, require
+from sentinel.auth.models import User
+from sentinel.auth.permissions import Permission
 from sentinel.incidents import service
 from sentinel.incidents.schemas import (
     IncidentCreate,
@@ -21,20 +22,17 @@ from sentinel.incidents.schemas import (
     ServiceOut,
     TransitionRequest,
 )
-from sentinel.incidents.state_machine import Actor
+from sentinel.incidents.state_machine import Caller
 
 log = structlog.get_logger()
 
 
-def get_session(request: Request) -> Iterator[Session]:
-    with request.app.state.session_factory() as session:
-        yield session
-
-
-SessionDep = Annotated[Session, Depends(get_session)]
-
 health = APIRouter(prefix="/health", tags=["health"])
-incidents = APIRouter(prefix="/api/v1", tags=["incidents"])
+incidents = APIRouter(
+    prefix="/api/v1", tags=["incidents"], dependencies=[Depends(require(Permission.VIEW))]
+)
+# A route with a parameter of this type accepts only people who may change incidents.
+IncidentManager = Annotated[User, Depends(require(Permission.MANAGE_INCIDENTS))]
 
 
 @health.get("/live")
@@ -61,8 +59,8 @@ def list_services(session: SessionDep) -> object:
 
 
 @incidents.post("/incidents", response_model=IncidentOut, status_code=status.HTTP_201_CREATED)
-def create_incident(session: SessionDep, data: IncidentCreate) -> object:
-    return service.create_incident(session, data, Actor.OPERATOR)
+def create_incident(session: SessionDep, user: IncidentManager, data: IncidentCreate) -> object:
+    return service.create_incident(session, data, Caller.person(user.id))
 
 
 @incidents.get("/incidents", response_model=IncidentPage)
@@ -77,14 +75,18 @@ def get_incident(session: SessionDep, incident_id: UUID) -> object:
 
 
 @incidents.patch("/incidents/{incident_id}", response_model=IncidentOut)
-def update_incident(session: SessionDep, incident_id: UUID, data: IncidentUpdate) -> object:
-    return service.update_incident(session, incident_id, data, Actor.OPERATOR)
+def update_incident(
+    session: SessionDep, user: IncidentManager, incident_id: UUID, data: IncidentUpdate
+) -> object:
+    return service.update_incident(session, incident_id, data, Caller.person(user.id))
 
 
 @incidents.post("/incidents/{incident_id}/transitions", response_model=IncidentOut)
-def transition_incident(session: SessionDep, incident_id: UUID, data: TransitionRequest) -> object:
+def transition_incident(
+    session: SessionDep, user: IncidentManager, incident_id: UUID, data: TransitionRequest
+) -> object:
     return service.transition_incident(
-        session, incident_id, data.status, Actor.OPERATOR, data.version, data.note
+        session, incident_id, data.status, Caller.person(user.id), data.version, data.note
     )
 
 

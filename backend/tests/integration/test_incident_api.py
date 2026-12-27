@@ -1,8 +1,11 @@
+from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+
+from sentinel.auth.permissions import Role
 
 pytestmark = pytest.mark.integration
 
@@ -68,6 +71,19 @@ def test_transitions_are_recorded(client: TestClient) -> None:
         "to": "resolved",
         "note": "Cleared by itself",
     }
+
+
+def test_changes_name_the_person_who_made_them(
+    client: TestClient, sign_in: Callable[[Role], TestClient]
+) -> None:
+    incident = create(client)
+    assert incident["reporter"]["name"] == "Operator"
+
+    approver = sign_in(Role.APPROVER)
+    assert move(approver, incident, "investigating").json()["reporter"]["name"] == "Operator"
+    events = client.get(f"{URL}/{incident['id']}/events").json()
+    assert [event["user"]["name"] for event in events] == ["Operator", "Approver"]
+    assert "@" not in str(events)  # email addresses stay private
 
 
 def test_reopening_clears_the_resolution_time(client: TestClient) -> None:
