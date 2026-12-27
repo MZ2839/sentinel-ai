@@ -2,8 +2,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from sentinel.evidence.items import Window
 from sentinel.evidence.metrics import Verdict, summarise
-from sentinel.evidence.sources import Point
+from sentinel.evidence.sources import Period, Point
 
 END = datetime(2026, 12, 27, 10, 0, tzinfo=UTC)
 STEP = timedelta(seconds=15)
@@ -48,6 +49,23 @@ def test_a_metric_that_stops_is_a_finding_and_not_a_zero() -> None:
 def test_without_enough_history_nothing_is_claimed(recent: list[Point]) -> None:
     summary = summarise(recent, [], END, 0.5)
     assert (summary.verdict, summary.usual, summary.changed_at) == (Verdict.UNKNOWN, None, None)
+
+
+@pytest.mark.parametrize(
+    ("minutes_ago", "verdict"),
+    [(1, Verdict.LOWER), (10, Verdict.LOWER), (24, Verdict.LOWER), (40, Verdict.USUAL)],
+)
+def test_how_old_a_fault_can_be(minutes_ago: int, verdict: Verdict) -> None:
+    """The last case records a known limit: by then the fault looks usual."""
+    window = Window.ending(END)
+    began = END - timedelta(minutes=minutes_ago)
+
+    def values(period: Period) -> list[Point]:
+        times = [period.start + STEP * n for n in range(1, int(period.minutes * 4) + 1)]
+        return [Point(at, 0.0 if at > began else 1.9 + 0.2 * (i % 2)) for i, at in enumerate(times)]
+
+    summary = summarise(values(window.recent), values(window.earlier), END, 0.5)
+    assert summary.verdict is verdict
 
 
 def test_a_brief_earlier_problem_does_not_become_usual() -> None:

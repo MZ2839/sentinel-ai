@@ -77,14 +77,13 @@ def _describe(
     if kind.earlier is not None:
         counts += f" Before that: {_rate(kind.earlier, window.earlier)}"
     content = [f"{service} log, {kind.level or 'no level'}: {name}", counts, kind.change]
-    if kind.recent:
-        lines = source.newest_lines(service, kind.level, kind.event, window.recent, LINES_READ)
-        if len(lines) == kind.recent:
-            content.append(f"First at {clock(lines[0].at)} UTC.")
-        content += _details(lines)
-    reference = (
-        f"Loki: {log_query(service, kind.level, kind.event)} ({describe(window.recent)} UTC)"
-    )
+    # A line that has stopped can still be the one that matters, such as "paused" 12 minutes ago.
+    period = window.recent if kind.recent else window.earlier
+    lines = source.newest_lines(service, kind.level, kind.event, period, LINES_READ)
+    if lines and len(lines) == (kind.recent or kind.earlier):
+        content.append(f"First at {clock(lines[0].at)} UTC.")
+    content += _details(lines)
+    reference = f"Loki: {log_query(service, kind.level, kind.event)} ({describe(period)} UTC)"
     return EvidenceItem(EvidenceKind.LOG, reference, "\n".join(content))
 
 

@@ -42,7 +42,7 @@ def test_the_most_telling_lines_come_first() -> None:
     earlier = {("info", "sent"): 2400, ("info", "resumed"): 1, ("error", "failed"): 1}
     found = contents(FakeLogs(recent, earlier))
     assert ['"failed"' in found[0], '"resumed"' in found[1], '"paused"' in found[2]] == [True] * 3
-    assert "9 in 5 minutes. Before that: 1 in 20 minutes." in found[0]
+    assert "9 in 10 minutes. Before that: 1 in 60 minutes." in found[0]
     assert "have stopped" in found[1]
     assert "is new" in found[2]
     assert "also appeared earlier" in found[3]
@@ -76,6 +76,14 @@ def test_silence_is_reported() -> None:
     found = contents(FakeLogs({}, {("info", "sent"): 2400}))
     assert "wrote no log lines" in found[0]
     assert "have stopped" in found[1]
+
+
+def test_a_line_that_has_stopped_keeps_its_time_and_details() -> None:
+    earlier = {("info", "paused"): 1, ("info", "sent"): 2400}
+    found = contents(FakeLogs({("info", "beat"): 40}, earlier, [{"by": "sam"}]))
+    [paused] = [text for text in found if '"paused"' in text]
+    assert "0 in 10 minutes. Before that: 1 in 60 minutes." in paused
+    assert "09:59:59 UTC by=sam" in paused
 
 
 def test_leaving_something_out_is_admitted() -> None:

@@ -59,11 +59,11 @@ def summarise(
 
 
 def _usual_range(values: list[float]) -> UsualRange | None:
-    """The middle 80% of earlier readings, so that a brief earlier problem does not count."""
+    """The middle half of earlier readings, so that the start of a fault does not count as usual."""
     if len(values) < MIN_EARLIER_POINTS:
         return None
-    tenths = quantiles(values, n=10, method="inclusive")
-    return UsualRange(median(values), tenths[0], tenths[-1])
+    quarters = quantiles(values, n=4, method="inclusive")
+    return UsualRange(median(values), quarters[0], quarters[-1])
 
 
 def collect_metric(source: EvidenceSource, metric: Metric, window: Window) -> EvidenceItem:
@@ -76,14 +76,16 @@ def collect_metric(source: EvidenceSource, metric: Metric, window: Window) -> Ev
     lines = [f"{definition.title}.", f"Average over the last minute: {now}."]
     if summary.usual:
         middle, low, high = map(_number, summary.usual)
-        lines.append(
-            f"Usual: {middle}, mostly between {low} and {high} ({describe(window.earlier)})."
-        )
+        lines.append(f"Usual: {middle}, typically {low} to {high} ({describe(window.earlier)}).")
     else:
         lines.append("Usual: not known, because there is too little earlier data.")
     lines.append(f"Compared with usual: {summary.verdict}.")
     if summary.changed_at:
-        event = "Last reading" if summary.verdict is Verdict.MISSING else "First unusual reading"
+        event = "First unusual reading"
+        if summary.verdict is Verdict.MISSING:
+            event = "Last reading"
+        elif summary.changed_at == recent[0].at:
+            event = "Already unusual at"  # it began before the readings shown here
         lines.append(f"{event}: {clock(summary.changed_at)} UTC.")
     lines.append(f"One reading a minute: {_readings(recent, window.recent)}.")
 

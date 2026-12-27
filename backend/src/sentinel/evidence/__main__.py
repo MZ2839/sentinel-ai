@@ -1,4 +1,4 @@
-"""Prints the evidence for the last five minutes: `uv run python -m sentinel.evidence`."""
+"""Prints the evidence for the last ten minutes: `uv run python -m sentinel.evidence`."""
 
 from datetime import UTC, datetime
 

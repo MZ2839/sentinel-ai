@@ -6,8 +6,10 @@ from typing import NamedTuple
 
 from sentinel.evidence.sources import Period
 
-RECENT = timedelta(minutes=5)
-EARLIER = timedelta(minutes=20)
+# Together with the middle half used in metrics.py, these still notice a fault that began 25
+# minutes ago. Shorter periods miss it, because the fault itself starts to look usual.
+RECENT = timedelta(minutes=10)
+EARLIER = timedelta(minutes=60)
 
 
 class EvidenceKind(StrEnum):
