@@ -23,6 +23,8 @@ from sentinel.incidents.schemas import (
     TransitionRequest,
 )
 from sentinel.incidents.state_machine import Caller
+from sentinel.investigations import service as investigations
+from sentinel.investigations.schemas import InvestigationDetail, InvestigationOut
 
 log = structlog.get_logger()
 
@@ -93,3 +95,23 @@ def transition_incident(
 @incidents.get("/incidents/{incident_id}/events", response_model=list[IncidentEventOut])
 def list_events(session: SessionDep, incident_id: UUID) -> object:
     return service.list_events(session, incident_id)
+
+
+@incidents.post(
+    "/incidents/{incident_id}/investigations",
+    response_model=InvestigationOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_investigation(session: SessionDep, user: IncidentManager, incident_id: UUID) -> object:
+    """Queue an investigation. It is not finished when this returns, so read it again later."""
+    return investigations.start_investigation(session, incident_id, Caller.person(user.id))
+
+
+@incidents.get("/incidents/{incident_id}/investigations", response_model=list[InvestigationOut])
+def list_investigations(session: SessionDep, incident_id: UUID) -> object:
+    return investigations.list_investigations(session, incident_id)
+
+
+@incidents.get("/investigations/{investigation_id}", response_model=InvestigationDetail)
+def get_investigation(session: SessionDep, investigation_id: UUID) -> object:
+    return investigations.get_investigation(session, investigation_id)

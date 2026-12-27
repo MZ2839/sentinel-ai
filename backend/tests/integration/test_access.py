@@ -1,5 +1,6 @@
 """Checks every route in the app, so a new one that is left unprotected fails here."""
 
+import re
 from collections.abc import Callable, Iterator
 from uuid import uuid4
 
@@ -30,12 +31,12 @@ def protected_routes(app: FastAPI) -> Iterator[tuple[str, str]]:
     }
     assert found >= PUBLIC  # proves that this is looking at the real routes
     for method, path in sorted(found - PUBLIC):
-        yield method, path.replace("{incident_id}", str(uuid4()))
+        yield method, re.sub(r"\{\w+_id\}", str(uuid4()), path)
 
 
 def test_everything_else_needs_a_login(app: FastAPI, anonymous: TestClient) -> None:
     results = {r: anonymous.request(*r).status_code for r in protected_routes(app)}
-    assert len(results) >= 8
+    assert len(results) >= 11
     assert set(results.values()) == {401}, results
 
 

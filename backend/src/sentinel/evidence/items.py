@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import NamedTuple
+from uuid import UUID
 
 from sentinel.evidence.sources import Period
 
@@ -23,6 +24,7 @@ class EvidenceItem(NamedTuple):
     source_ref: str  # the query and times, so that a person can run it again
     content: str
     unusual: bool = False  # a change or an error, decided by rules and not by a model
+    chunk_id: UUID | None = None  # the runbook section that this quotes
 
     @property
     def headline(self) -> str:
