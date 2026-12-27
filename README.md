@@ -16,7 +16,8 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Login with three roles, and an append-only audit log | Working |
 | Simulated company with metrics, logs and three reversible faults | Working |
 | Operations service that can carry out one repair and nothing else | Working, not connected to Sentinel yet |
-| Evidence collection, AI diagnosis, approval and verified fixes | Next |
+| Evidence from metrics and logs, compared with what was usual | Working |
+| Runbook search, AI diagnosis, approval and verified fixes | Next |
 | Evaluation against baselines, with confidence intervals | Planned |
 | Web interface | Planned |
 
@@ -73,6 +74,7 @@ In each fault customers see late emails and the queue grows. The investigator ha
 | A database trigger makes incident timelines append-only | [0001_incidents.py](backend/migrations/versions/0001_incidents.py) |
 | Faults are defined as queries, so tests can check that each one appears, is distinct and resets | [scenarios/](scenarios/README.md) |
 | Tests check that telemetry never reveals the simulation, and that the investigator's network cannot reach the fault injector | [test_live.py](demo/tests/live/test_live.py) |
+| Evidence tests replay real recordings of each fault, with the expected findings written first | [test_evidence_recordings.py](backend/tests/unit/test_evidence_recordings.py) |
 | The repair service's database user can only delete one flag, so a bug in it cannot cause a fault | [ops_control.py](demo/src/kookaburra/ops_control.py) |
 | No component can use the Docker socket, including log collection | [compose.demo.yaml](compose.demo.yaml) |
 
@@ -162,4 +164,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-2.md](docs/learning/phase-2.md): guided tour of the simulated company and its faults
 - [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md): guided tour of login and roles
 - [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md): guided tour of the operations service
+- [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md): guided tour of evidence from metrics and logs
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief
