@@ -15,12 +15,18 @@ EARLIER = timedelta(minutes=60)
 class EvidenceKind(StrEnum):
     METRIC = "metric"
     LOG = "log"
+    RUNBOOK = "runbook"
 
 
 class EvidenceItem(NamedTuple):
     kind: EvidenceKind
     source_ref: str  # the query and times, so that a person can run it again
     content: str
+    unusual: bool = False  # a change or an error, decided by rules and not by a model
+
+    @property
+    def headline(self) -> str:
+        return self.content.partition("\n")[0]
 
 
 class Window(NamedTuple):
