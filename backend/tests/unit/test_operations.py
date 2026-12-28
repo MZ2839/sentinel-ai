@@ -72,7 +72,8 @@ def test_a_strange_reply_means_that_nobody_knows(reply: httpx2.Response) -> None
 
 
 def test_a_missing_or_short_token_stops_the_worker(monkeypatch: pytest.MonkeyPatch) -> None:
-    for token in ("", "short"):
+    for token in ("", "hunter2"):
         monkeypatch.setenv("SENTINEL_OPS_TOKEN", token)
-        with pytest.raises(ValidationError):
+        with pytest.raises(ValidationError, match="ops_token") as error:
             OperationsSettings()  # pyright: ignore[reportCallIssue]
+        assert "hunter2" not in str(error.value)  # it would end up in the logs

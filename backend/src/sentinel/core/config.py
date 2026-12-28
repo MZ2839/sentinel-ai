@@ -5,11 +5,17 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_FROM_ENVIRONMENT = SettingsConfigDict(
+    env_prefix="SENTINEL_",
+    env_file=("../.env", ".env"),
+    extra="ignore",
+    # An error about a setting would otherwise repeat its value, and some of them are secret.
+    hide_input_in_errors=True,
+)
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="SENTINEL_", env_file=("../.env", ".env"), extra="ignore"
-    )
+    model_config = _FROM_ENVIRONMENT
 
     # SecretStr keeps the password out of logs and error messages.
     database_url: SecretStr
@@ -22,9 +28,7 @@ class Settings(BaseSettings):
 class TelemetrySettings(BaseSettings):
     """Separate from the main settings, so that reading evidence needs no database password."""
 
-    model_config = SettingsConfigDict(
-        env_prefix="SENTINEL_", env_file=("../.env", ".env"), extra="ignore"
-    )
+    model_config = _FROM_ENVIRONMENT
 
     prometheus_url: str = "http://localhost:9090"
     loki_url: str = "http://localhost:3100"
@@ -33,18 +37,14 @@ class TelemetrySettings(BaseSettings):
 class OperationsSettings(BaseSettings):
     """How the worker asks for repairs. The API has no token, so it cannot carry one out."""
 
-    model_config = SettingsConfigDict(
-        env_prefix="SENTINEL_", env_file=("../.env", ".env"), extra="ignore"
-    )
+    model_config = _FROM_ENVIRONMENT
 
     ops_url: str = "http://localhost:8200"
     ops_token: SecretStr = Field(min_length=32)
 
 
 class ModelSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="SENTINEL_", env_file=("../.env", ".env"), extra="ignore"
-    )
+    model_config = _FROM_ENVIRONMENT
 
     ollama_url: str = "http://localhost:11434"
     llm_model: str = "ministral-3:14b"
