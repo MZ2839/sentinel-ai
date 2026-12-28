@@ -19,4 +19,4 @@ The same person wrote the faults, these runbooks and the search. If a runbook li
 - Never write "if you see this, the cause is that".
 - Never mention a fault's ID or cause code, or that the company is simulated. A test checks this.
 
-Some runbooks are here because they do not help: several are about something else, and one is out of date.
+Some runbooks are here because they do not help: several are about something else, one is out of date, and one is current but gives advice that does not work.
