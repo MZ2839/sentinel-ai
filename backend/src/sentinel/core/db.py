@@ -24,6 +24,14 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def storable(text: str) -> str:
+    """Replace what JSON allows and PostgreSQL refuses: NUL, and half of a surrogate pair.
+
+    For text that nobody can correct, such as a log line or the words of a model.
+    """
+    return text.replace("\x00", "\ufffd").encode(errors="replace").decode()
+
+
 def _values(members: type[StrEnum]) -> list[str]:
     return [member.value for member in members]
 
