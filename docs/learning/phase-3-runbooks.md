@@ -4,7 +4,7 @@ A guided tour of how Sentinel AI finds the company's own written knowledge. Allo
 
 ## What it does
 
-Metrics and logs show what is happening. Runbooks explain how the system is meant to work and how to repair it safely. Twelve short ones are loaded into PostgreSQL and split into sections. A search returns the best sections as evidence, each with its runbook and version.
+Metrics and logs show what is happening. Runbooks explain how the system is meant to work and how to repair it safely. Thirteen short ones are loaded into PostgreSQL and split into sections. A search returns the best sections as evidence, each with its runbook and version.
 
 Nothing uses the results yet. Storing evidence with an investigation is step 3c, and the AI arrives in step 4.
 
@@ -68,7 +68,7 @@ The search now also uses the headline of every metric and log line that is unusu
 
 Try each one aloud before opening the answer.
 
-<details><summary>1. There are twelve runbooks. Why not give the model all of them?</summary>
+<details><summary>1. There are thirteen runbooks. Why not give the model all of them?</summary>
 
 At this size that could work, and it is the baseline to beat. Search has to show that it gives equal or better diagnoses with fewer tokens. If it does not, the simpler way wins. Search becomes necessary when the collection no longer fits.
 </details>

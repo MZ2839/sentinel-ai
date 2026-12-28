@@ -1,7 +1,7 @@
 # Progress
 
-**Last updated:** 27 December 2026
-**Current phase:** Phase 3, the first complete investigation. Steps 1 to 3 are merged. A live test of step 3 is recorded on the branch `live-investigation`.
+**Last updated:** 28 December 2026
+**Current phase:** Phase 3, the first complete investigation. Steps 1 to 3 are merged. A runbook that is current but wrong is on the branch `wrong-runbook`.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -39,6 +39,12 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 5. Approval, action and measured verification | Planned |
 
 ## Test results
+
+28 December 2026, a runbook that is current but wrong:
+
+- `notifier-emails-stopped` tells people to restart the worker, which does not end a pause. It was written once and not adjusted to suit the search. Claude wrote it at the developer's request, so this exercise was not done by the developer.
+- All 310 platform tests still pass. The search returns the wrong page for all three faults, and ranks it above the needed one for `kp-q1` and `kp-q2`.
+- The needed runbooks moved from 3rd, 5th and 2nd of 11 to 4th, 6th and 2nd of 12. Six are returned, so `kp-q2` now has nothing to spare: one more similar page could push out the one it needs.
 
 27 December 2026, local model on the RTX 5070 Ti, called from the worker's container:
 
@@ -119,8 +125,8 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 
 ## Next steps
 
-1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md). A sixth, the runbook that is current but wrong, is in [docs/learning/phase-3-runbooks.md](docs/learning/phase-3-runbooks.md) and is needed before step 4.
-2. Review and merge the pull request for `live-investigation`.
+1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
+2. Review and merge the pull request for `wrong-runbook`.
 3. Phase 3, step 4: AI diagnosis with checked citations. Ollama and the model are ready. Set the context size in each request, because Ollama's default on this card is only 4,096 tokens and its OpenAI-compatible API cannot change it.
 
 ## Decisions
