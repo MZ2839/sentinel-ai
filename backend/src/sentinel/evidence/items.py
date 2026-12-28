@@ -19,6 +19,11 @@ class EvidenceKind(StrEnum):
     RUNBOOK = "runbook"
 
 
+def label(number: int) -> str:
+    """Name a piece of evidence. It is short, because a model has to copy it exactly."""
+    return f"E{number}"
+
+
 class EvidenceItem(NamedTuple):
     kind: EvidenceKind
     source_ref: str  # the query and times, so that a person can run it again

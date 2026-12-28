@@ -9,26 +9,39 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from sentinel.core.db import utc_now
+from sentinel.core.db import storable, utc_now
 from sentinel.core.errors import ConflictError, NotFoundError
 from sentinel.evidence.items import EvidenceItem
 from sentinel.incidents.models import EventType, Incident
 from sentinel.incidents.service import change_status, commit_change, get_incident, record_event
 from sentinel.incidents.state_machine import SYSTEM, Caller, IncidentStatus
+from sentinel.investigations.diagnosis import Answer, Attempt, Outcome
 from sentinel.investigations.models import (
+    Citation,
     EndReason,
     Evidence,
+    Hypothesis,
     Investigation,
     InvestigationStatus,
+    ModelCall,
+    Stance,
 )
 
 TIME_LIMIT = timedelta(minutes=3)
+# A working worker stops itself before then, so that it can still save why.
+WORKING_TIME = TIME_LIMIT - timedelta(seconds=20)
+
+_NEEDS_A_PERSON = {
+    Outcome.UNSUPPORTED: "The likely cause is not supported by both a metric and a log.",
+    Outcome.UNKNOWN: "The cause could not be found from the evidence.",
+}
 
 
 class Job(NamedTuple):
     """What the worker needs, copied so that no database connection is held while it works."""
 
     investigation_id: UUID
+    incident_id: UUID
     started_at: datetime
     report: str
     service_id: UUID | None
@@ -88,31 +101,81 @@ def claim_next(session: Session, now: datetime) -> Job | None:
     investigation.started_at = now
     incident = session.get_one(Incident, investigation.incident_id)
     job = Job(
-        investigation.id, now, f"{incident.title}\n{incident.description}", incident.service_id
+        investigation.id,
+        incident.id,
+        now,
+        f"{incident.title}\n{incident.description}",
+        incident.service_id,
     )
     session.commit()
     return job
 
 
-def complete(session: Session, investigation_id: UUID, items: Sequence[EvidenceItem]) -> bool:
-    """Save the evidence and the result together. Return False if it was too late."""
-    investigation = _lock_running(session, investigation_id)
+def save_evidence(session: Session, job: Job, items: Sequence[EvidenceItem]) -> bool:
+    """Save it before asking the model, so that people have it even if there is no diagnosis.
+
+    Return False if it was too late.
+    """
+    investigation = _lock_running(session, job.investigation_id)
     if investigation is None:
         return False
     investigation.evidence = [
         Evidence(number=number, **item._asdict()) for number, item in enumerate(items, start=1)
     ]
-    _finish(session, investigation, InvestigationStatus.COMPLETED)
     session.commit()
     return True
 
 
-def fail(session: Session, investigation_id: UUID, reason: EndReason, detail: str) -> bool:
-    """Record why there is no result. The incident stays as it is, so a person can try again."""
-    investigation = _lock_running(session, investigation_id)
+def record_attempt(session: Session, job: Job, attempt: Attempt) -> None:
+    """Saved one at a time, so that a refused answer still counts if the worker then stops."""
+    session.add(ModelCall(investigation_id=job.investigation_id, **attempt._asdict()))
+    session.commit()
+
+
+def complete(session: Session, job: Job, answer: Answer, outcome: Outcome) -> bool:
+    """Save the causes and the outcome together. Return False if it was too late."""
+    incident = _lock_incident(session, job)
+    investigation = _lock_running(session, job.investigation_id)
+    if investigation is None:
+        return False
+    evidence = {item.label: item.id for item in investigation.evidence}
+    investigation.hypotheses = [
+        Hypothesis(
+            rank=rank,
+            cause=proposal.cause,
+            explanation=storable(proposal.explanation.strip()),
+            citations=[
+                Citation(evidence_id=evidence[name], stance=stance)
+                for stance, names in (
+                    (Stance.SUPPORTS, proposal.supports),
+                    (Stance.CONTRADICTS, proposal.contradicts),
+                )
+                for name in dict.fromkeys(names)  # a model may repeat itself
+            ],
+        )
+        for rank, proposal in enumerate(answer.causes, start=1)
+    ]
+    investigation.outcome = outcome
+    _finish(session, investigation, InvestigationStatus.COMPLETED)
+    if outcome is not Outcome.SUPPORTED:
+        _escalate(session, incident, _NEEDS_A_PERSON[outcome])
+    session.commit()
+    return True
+
+
+def fail(session: Session, job: Job, reason: EndReason, detail: str) -> bool:
+    """Record why there is no result.
+
+    The incident stays as it is, so that a person can try again. If the model was asked and had no
+    good answer, trying again is unlikely to help, so the incident goes to a person.
+    """
+    incident = _lock_incident(session, job)
+    investigation = _lock_running(session, job.investigation_id)
     if investigation is None:
         return False
     _finish(session, investigation, InvestigationStatus.FAILED, reason, detail)
+    if reason is EndReason.ANSWER_REFUSED:
+        _escalate(session, incident, detail)
     session.commit()
     return True
 
@@ -132,6 +195,18 @@ def fail_interrupted(session: Session, now: datetime) -> int:
         _finish(session, investigation, InvestigationStatus.FAILED, EndReason.INTERRUPTED, detail)
     session.commit()
     return len(abandoned)
+
+
+def _lock_incident(session: Session, job: Job) -> Incident:
+    """Always before the investigation, as when one is started, so that neither waits forever."""
+    lock = {"key_share": True, "of": Incident}
+    return session.get_one(Incident, job.incident_id, with_for_update=lock)
+
+
+def _escalate(session: Session, incident: Incident, note: str) -> None:
+    """Hand the incident to a person, unless someone has moved it on in the meantime."""
+    if incident.status is IncidentStatus.INVESTIGATING:
+        change_status(session, incident, IncidentStatus.ESCALATED, SYSTEM, note)
 
 
 def _lock_running(session: Session, investigation_id: UUID) -> Investigation | None:
@@ -154,7 +229,12 @@ def _finish(
     investigation.end_reason = reason
     investigation.detail = detail
     investigation.finished_at = utc_now()
-    payload = {"investigation_id": str(investigation.id), "status": status, "reason": reason}
+    payload = {
+        "investigation_id": str(investigation.id),
+        "status": status,
+        "reason": reason,
+        "outcome": investigation.outcome,
+    }
     record_event(
         session, investigation.incident_id, EventType.INVESTIGATION_FINISHED, SYSTEM, payload
     )

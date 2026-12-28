@@ -1,7 +1,7 @@
 # Sentinel AI: Architecture
 
-**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login, `ops-control`, evidence from metrics, logs and runbooks, and the worker that stores it (Phase 3, steps 1 to 3) are built. [PROGRESS.md](PROGRESS.md) has the current state.
-**Last updated:** 27 December 2026
+**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login, `ops-control`, evidence from metrics, logs and runbooks, the worker that stores it, and the diagnosis (Phase 3, steps 1 to 4) are built. [PROGRESS.md](PROGRESS.md) has the current state.
+**Last updated:** 28 December 2026
 **Companion document:** [PROJECT_PLAN.md](PROJECT_PLAN.md) covers scope, schedule and costs.
 
 ## 1. Design principles
@@ -107,6 +107,8 @@ sequenceDiagram
     W->>DB: Record verification and report
 ```
 
+**Built so far** is the shortest path through this diagram: collect everything in the catalogue, save it, ask the model once, check the answer. The model does not classify, plan or ask for more evidence yet, so LangGraph is not used. It arrives if a second round of evidence proves worthwhile.
+
 **Limits.** These starting values will be tuned from measurements. Reaching any of them ends the investigation as inconclusive and escalates it.
 
 | Limit | Starting value |
@@ -123,7 +125,9 @@ sequenceDiagram
 
 **Escalation is decided by rules, not by the model's stated confidence**, which is unreliable. The workflow escalates when the leading cause is `unknown`, when it lacks support from at least two independent sources (for example, a metric and a log), or when no permitted action applies.
 
-**Citation checking is ordinary code.** Each cited evidence ID must exist in this investigation, and any quotation must appear in that evidence. This catches invented evidence. It does not catch a real quotation that is misinterpreted, which evaluation has to measure.
+As built, the leading cause must cite a metric that is unusual now and a log line. This is stricter than two sources, because a log line can be left over from a fault that has been repaired. It is still not enough: in a live test, one metric that was slow to settle and some old log lines were accepted while nothing was broken. Runbooks never count. The outcome `supported` means that this rule was met. **It does not mean that the diagnosis is right**, and [PROGRESS.md](PROGRESS.md) records cases where it was not.
+
+**Citation checking is ordinary code.** Each cited label must exist in this investigation, including any that an explanation mentions. The model is not asked for quotations, because each piece of evidence is only a few lines long. A refused answer is explained to the model, which may try twice more. This catches invented evidence. It does not catch real evidence that is misinterpreted, which evaluation has to measure.
 
 ## 4. Which components need AI?
 
@@ -131,7 +135,7 @@ The brief lists nine possible agents. None needs to be an autonomous agent.
 
 | Component | Implementation | Uses a model? |
 |---|---|---|
-| Orchestrator | LangGraph workflow with fixed steps | No |
+| Orchestrator | Plain Python for now, LangGraph if the model can ask for more evidence | No |
 | Classification | One structured call: category, service, severity suggestion | Yes |
 | Log analysis | Query, group similar lines, count, keep examples | No |
 | Metrics analysis | Query, compare with a baseline period, flag deviations | No |
@@ -207,7 +211,7 @@ Versions were read from the package registries on 26 December 2026. Exact versio
 | **Procrastinate** 3.12 | Background jobs stored in PostgreSQL | Celery, ARQ, Dramatiq | Survives restarts, needs no extra server, and jobs commit with the data they relate to | Suits hundreds of jobs a second, not many thousands | Phase 3 |
 | **Prometheus** | Metrics store and queries | InfluxDB, CloudWatch | Industry standard, realistic for operations work | Single node | Phase 2 |
 | **Loki and Alloy** | Log store and collection | OpenSearch, files | Light, with label-based queries. Alloy replaces Promtail, which reached end of life in March 2026. | Weak at full-text search over huge volumes | Phase 2 |
-| **LangGraph** 1.3 | Runs the investigation steps | Plain Python, Temporal, Pydantic AI | See below | Fast-changing API | Phase 3 |
+| **LangGraph** 1.3 | Runs the investigation steps | Plain Python, Temporal, Pydantic AI | See below | Fast-changing API | Only if the model can ask for more evidence |
 | **Ollama** | Local model server | llama.cpp, vLLM, LM Studio | Simple on Windows and Mac, supports schema-constrained output | One user at a time in practice. vLLM is better for concurrency. | Phase 3 |
 | **pgvector** 1.0 | Vector search | Qdrant, Chroma | No second database to keep in step | Standard vectors index up to 2,000 dimensions. Consider Qdrant at millions of chunks. | Phase 4 |
 | **React** 19, **Vite** 8, **TypeScript**, **Tailwind** 4, **shadcn/ui**, **Recharts** | Web interface | Next.js, Vue | See below | No server rendering | Phase 6 |
@@ -215,7 +219,7 @@ Versions were read from the package registries on 26 December 2026. Exact versio
 
 ### Two choices that need explaining
 
-**LangGraph, with a boundary.** The investigation is short enough that plain Python would work, and that is the honest answer if asked. LangGraph is chosen because it makes the branching and the evidence loop explicit, streams progress, and is widely used by employers. To limit the risk, each step is an ordinary function that can be tested without LangGraph, and the graph ends at the recommendation. Approval and execution live in the database and backend. LangGraph can pause for human input, but relying on that would keep a security control inside the AI framework and create a second record of approval state.
+**LangGraph, later or not at all.** The investigation makes one model call, so it is plain Python. LangGraph was the original choice because it makes the branching and the evidence loop explicit, streams progress, and is widely used by employers. Those reasons apply once the model can ask for more evidence. Each step is an ordinary function, so it can be added then, and the graph would end at the recommendation. Approval and execution live in the database and backend. LangGraph can pause for human input, but relying on that would keep a security control inside the AI framework and create a second record of approval state.
 
 **Vite in place of Next.js.** Next.js is most useful for public pages that need server rendering or search indexing. This is a private dashboard with its own Python API. Next.js would add a Node server to run, secure and pay for. Vite produces static files. If Next.js experience is a specific goal for job applications, that is a fair reason to choose it, at the cost of some complexity.
 
@@ -238,17 +242,18 @@ About 14 GiB of VRAM is realistically free. The model's weights and its KV cache
 
 | Candidate | Download | Fit | Licence |
 |---|---|---|---|
-| `qwen3.5:9b` | 6.6 GB | Comfortable, with room for long context | Not shown on its Ollama page, to be checked |
-| `gemma4:12b` | 7.7 GB | Comfortable | Not shown on its Ollama page, to be checked |
+| `qwen3.5:9b` | 6.6 GB | Comfortable, with room for long context | Apache 2.0 |
+| `gemma4:12b` | 8.0 GB | Comfortable | Apache 2.0 |
+| `ministral-3:14b` | 9.1 GB | Fits. About 12 GB in use with 16,384 tokens of context, measured. | Apache 2.0 |
 | `gpt-oss:20b` | 14 GB | Very tight. Close GPU-using desktop apps first. | Apache 2.0 |
 | `qwen3.8:27b` | 18 GB | Does not fit | |
 | `qwen4:35b-a3b` | 37 GB | Does not fit | Apache 2.0 |
 
-Development starts with `qwen3.5:9b` because it leaves the most room for context. The evaluation cases will decide the winner. Published rankings disagree and do not measure this task.
+Development uses `ministral-3:14b`, chosen by the developer. `qwen3.5:9b` would leave more room for context. The evaluation cases will decide the winner. Published rankings disagree and do not measure this task.
 
 ### Model interface
 
-Providers implement one small interface: a structured call that takes messages and a schema and returns validated data with token counts and timing. An OpenAI-compatible adapter covers Ollama and OpenAI, a second covers Anthropic, and a fake serves tests.
+Providers implement one small interface: ask once, with instructions, a question and a schema, and return text with token counts. The caller validates it, so that the cost of a refused answer is counted too. The adapter for Ollama uses its own API, because the OpenAI-compatible one cannot set the context size and the default on this card is only 4,096 tokens. A scripted stand-in serves tests. An adapter for Anthropic comes with the cloud provider.
 
 Each provider is marked local or external. **External providers are refused unless explicitly enabled**, and text passes through redaction before leaving the machine.
 
@@ -276,7 +281,7 @@ erDiagram
     INCIDENTS ||--o{ INVESTIGATIONS : has
     INVESTIGATIONS ||--o{ INVESTIGATION_STEPS : contains
     INVESTIGATION_STEPS ||--o{ TOOL_CALLS : makes
-    INVESTIGATION_STEPS ||--o{ MODEL_CALLS : makes
+    INVESTIGATIONS ||--o{ MODEL_CALLS : makes
     TOOL_CALLS ||--o{ EVIDENCE : yields
     INVESTIGATIONS ||--o{ HYPOTHESES : ranks
     HYPOTHESES ||--o{ HYPOTHESIS_EVIDENCE : cites
@@ -334,11 +339,9 @@ erDiagram
         text status
         text end_reason
         text detail
+        text outcome
         timestamptz started_at
         timestamptz finished_at
-        text model
-        text prompt_version
-        jsonb limits
     }
     INVESTIGATION_STEPS {
         uuid id PK
@@ -358,13 +361,13 @@ erDiagram
     }
     MODEL_CALLS {
         uuid id PK
-        uuid step_id FK
-        text provider
+        uuid investigation_id FK
         text model
+        int prompt_version
         int input_tokens
         int output_tokens
-        int latency_ms
-        numeric cost_usd
+        int milliseconds
+        text refused
     }
     EVIDENCE {
         uuid id PK
@@ -381,7 +384,7 @@ erDiagram
         uuid id PK
         uuid investigation_id FK
         int rank
-        text cause_code
+        text cause
         text explanation
     }
     HYPOTHESIS_EVIDENCE {
@@ -450,7 +453,7 @@ erDiagram
     }
 ```
 
-**Not built yet.** `investigation_steps`, `tool_calls`, `model_calls` and the columns about models arrive in step 4, which is the first to use them. Until then `evidence` belongs directly to its investigation.
+**Not built yet.** `investigation_steps` and `tool_calls` wait until the model can ask for more evidence. Until then `evidence` and `model_calls` belong directly to their investigation. `hypotheses`, `hypothesis_evidence` and `model_calls` are append-only, like `evidence`.
 
 **The job queue** is the `investigations` table. The worker claims the oldest queued row with `FOR UPDATE SKIP LOCKED`. An investigation that has been running for more than three minutes is ended as interrupted.
 
@@ -520,7 +523,7 @@ flowchart LR
 | Another website using a signed-in browser | `SameSite=Strict` cookie, and changes are refused when the browser's `Sec-Fetch-Site` label shows another origin |
 | An endpoint added without protection | A test checks every route in the app |
 | A repair service that is misused or has a bug | Fixed routes and no free-form input, a secret token, no published port, and a Redis user that can only delete the pause flag |
-| Private logs sent to a cloud provider | External providers off by default, redaction, every call recorded |
+| Private logs sent to a cloud provider | No external provider exists yet, and a model name that ends in `cloud` is refused. Later: off by default, redaction, every call recorded. |
 | Runaway cost or loops | The limits in section 3 |
 | Secrets in Git | `.env` ignored, `.env.example` with placeholders, secret scanning in CI |
 | Faults reaching the host | No Docker socket, no privileged containers, memory and CPU limits, separate network |
@@ -575,7 +578,7 @@ This table is the decision record. A longer record goes in `docs/adr/` when a de
 | 1 | Modular monolith with an API and a worker process | Parts need to scale or be secured separately |
 | 2 | PostgreSQL for data, vectors and jobs | Measured search or queue limits are reached |
 | 3 | One bounded workflow, not multiple agents | A multi-agent version scores better on the same cases |
-| 4 | LangGraph inside the investigation only | It causes more work than it saves |
+| 4 | Plain Python for the investigation. LangGraph was planned, and would add a dependency around a single model call. | The model can ask for more evidence |
 | 5 | Approval enforced in the backend with request hashing | No foreseeable reason |
 | 6 | No Docker daemon access for any component | No foreseeable reason |
 | 7 | Recorded evidence for evaluation | Recordings miss too much of what models ask for |

@@ -4,14 +4,25 @@ from collections.abc import Sequence
 from enum import StrEnum
 from typing import Any, NamedTuple
 
+from sentinel.core.db import storable
 from sentinel.evidence.catalogue import Service, log_query
-from sentinel.evidence.items import EvidenceItem, EvidenceKind, Window, clock, describe
+from sentinel.evidence.items import (
+    EARLIER,
+    RECENT,
+    EvidenceItem,
+    EvidenceKind,
+    Window,
+    clock,
+    describe,
+)
 from sentinel.evidence.sources import EvidenceSource, LogLine, Period
 
 MAX_KINDS = 10
 LINES_READ = 20
 EXAMPLES = 2
 MAX_VALUE_LENGTH = 240
+# When three lines were to be expected, seeing none by chance happens about once in twenty times.
+MIN_EXPECTED = 3
 _LEVELS = ("critical", "error", "warning", "info", "debug")
 _FAILURES = {"critical", "error"}
 _NOT_DETAILS = {"event", "level", "timestamp"}
@@ -20,8 +31,12 @@ _NOT_DETAILS = {"event", "level", "timestamp"}
 class Change(StrEnum):
     NEW = "This kind of line is new."
     STOPPED = "These lines have stopped."
+    PAST = "This happened earlier and has not happened since."
     CONTINUING = "These lines also appeared earlier."
     UNKNOWN = "There are no earlier logs to compare with."
+
+
+_CHANGED = {Change.NEW, Change.STOPPED, Change.PAST}
 
 
 class LineKind(NamedTuple):
@@ -35,7 +50,9 @@ class LineKind(NamedTuple):
         if self.earlier is None:
             return Change.UNKNOWN
         if not self.recent:
-            return Change.STOPPED
+            # A line that is written once, such as when a service starts, has not stopped.
+            expected = self.earlier * (RECENT / EARLIER)
+            return Change.STOPPED if expected >= MIN_EXPECTED else Change.PAST
         return Change.CONTINUING if self.earlier else Change.NEW
 
 
@@ -44,7 +61,7 @@ def rank_kinds(kinds: Sequence[LineKind]) -> list[LineKind]:
 
     def key(kind: LineKind) -> tuple[int, bool, int]:
         severity = _LEVELS.index(kind.level) if kind.level in _LEVELS else len(_LEVELS)
-        return severity, kind.change not in {Change.NEW, Change.STOPPED}, kind.recent
+        return severity, kind.change not in _CHANGED, kind.recent
 
     return sorted(kinds, key=key)
 
@@ -85,8 +102,8 @@ def _describe(
         content.append(f"First at {clock(lines[0].at)} UTC.")
     content += _details(lines)
     reference = f"Loki: {log_query(service, kind.level, kind.event)} ({describe(period)} UTC)"
-    unusual = kind.level in _FAILURES or kind.change in {Change.NEW, Change.STOPPED}
-    return EvidenceItem(EvidenceKind.LOG, reference, _storable("\n".join(content)), unusual)
+    unusual = kind.level in _FAILURES or kind.change in _CHANGED
+    return EvidenceItem(EvidenceKind.LOG, reference, storable("\n".join(content)), unusual)
 
 
 def _rate(lines: int, period: Period) -> str:
@@ -110,11 +127,6 @@ def _details(lines: list[LogLine]) -> list[str]:
 
 def _list(fields: dict[str, str]) -> str:
     return ", ".join(f"{key}={value}" for key, value in fields.items())
-
-
-def _storable(text: str) -> str:
-    """Replace what JSON allows and PostgreSQL refuses: NUL, and half of a surrogate pair."""
-    return text.replace("\x00", "\ufffd").encode(errors="replace").decode()
 
 
 def _shorten(value: Any) -> str:

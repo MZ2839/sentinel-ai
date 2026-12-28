@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
+
 from sentinel.evidence.catalogue import Service
 from sentinel.evidence.items import Window
 from sentinel.evidence.logs import MAX_KINDS, collect_logs
@@ -43,7 +45,7 @@ def test_the_most_telling_lines_come_first() -> None:
     found = contents(FakeLogs(recent, earlier))
     assert ['"failed"' in found[0], '"resumed"' in found[1], '"paused"' in found[2]] == [True] * 3
     assert "9 in 10 minutes. Before that: 1 in 60 minutes." in found[0]
-    assert "have stopped" in found[1]
+    assert "has not happened since" in found[1]
     assert "is new" in found[2]
     assert "also appeared earlier" in found[3]
 
@@ -79,6 +81,22 @@ def test_text_that_the_database_cannot_store_is_replaced() -> None:
     assert "\x00" not in found
     found.encode()  # fails if half of a pair is left
     assert "address=sam\ufffd@example.com" in found  # replaced, so a reader can see it was odd
+
+
+@pytest.mark.parametrize(
+    ("earlier", "words"),
+    [
+        (1, "has not happened since"),  # written once, when the service started
+        (17, "has not happened since"),
+        (18, "have stopped"),  # three were to be expected by now
+        (2400, "have stopped"),
+    ],
+)
+def test_only_lines_that_were_frequent_can_stop(earlier: int, words: str) -> None:
+    counts = {("info", "started"): earlier, ("info", "sent"): 5}
+    found = contents(FakeLogs({("info", "sent"): 5}, counts))
+    [started] = [text for text in found if '"started"' in text]
+    assert words in started
 
 
 def test_silence_is_reported() -> None:

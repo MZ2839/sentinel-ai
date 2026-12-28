@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,3 +28,24 @@ class TelemetrySettings(BaseSettings):
 
     prometheus_url: str = "http://localhost:9090"
     loki_url: str = "http://localhost:3100"
+
+
+class ModelSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="SENTINEL_", env_file=("../.env", ".env"), extra="ignore"
+    )
+
+    ollama_url: str = "http://localhost:11434"
+    llm_model: str = "ministral-3:14b"
+    # Room for the question and the answer together. It costs memory on the graphics card.
+    llm_context_tokens: int = Field(default=16_384, ge=4_096)
+
+    @field_validator("llm_model")
+    @classmethod
+    def must_run_on_this_computer(cls, name: str) -> str:
+        # Ollama sends prompts for models with these names to its own servers.
+        if name.endswith("cloud"):
+            raise ValueError(
+                "cloud models are not allowed, because evidence would leave the company"
+            )
+        return name

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 from sentinel.evidence.items import EvidenceKind
 from sentinel.incidents.schemas import PersonOut
+from sentinel.investigations.diagnosis import Outcome
 from sentinel.investigations.models import EndReason, InvestigationStatus
 
 
@@ -20,6 +21,26 @@ class EvidenceOut(BaseModel):
     unusual: bool
 
 
+class HypothesisOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    cause: str
+    explanation: str
+    supports: list[str]
+    contradicts: list[str]
+
+
+class ModelCallOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    model: str
+    prompt_version: int
+    input_tokens: int
+    output_tokens: int
+    milliseconds: int
+    refused: str | None
+
+
 class InvestigationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -28,6 +49,7 @@ class InvestigationOut(BaseModel):
     status: InvestigationStatus
     end_reason: EndReason | None
     detail: str | None
+    outcome: Outcome | None
     requester: PersonOut | None
     created_at: datetime
     started_at: datetime | None
@@ -35,4 +57,6 @@ class InvestigationOut(BaseModel):
 
 
 class InvestigationDetail(InvestigationOut):
+    hypotheses: list[HypothesisOut]
+    model_calls: list[ModelCallOut]
     evidence: list[EvidenceOut]
