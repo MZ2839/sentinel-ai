@@ -1,4 +1,4 @@
-"""The worker: a separate process that carries out queued investigations.
+"""The worker: a separate process that carries out investigations and approved repairs.
 
 It is the only part of Sentinel on the simulated company's networks. The API, which people can
 reach, is not.
@@ -13,13 +13,16 @@ import httpx2
 import structlog
 from sqlalchemy.exc import SQLAlchemyError
 
-from sentinel.core.config import ModelSettings, Settings, TelemetrySettings
+from sentinel.core.config import ModelSettings, OperationsSettings, Settings, TelemetrySettings
 from sentinel.core.db import build_engine, build_session_factory, utc_now
 from sentinel.core.logging import configure_logging
 from sentinel.evidence.sources import LiveSource
 from sentinel.investigations.run import run_next
 from sentinel.investigations.service import fail_interrupted
 from sentinel.llm.provider import OllamaProvider
+from sentinel.remediation.operations import OpsControl
+from sentinel.remediation.run import measure_repairs, repair_next
+from sentinel.remediation.service import close_unanswered, give_up_on_interrupted
 
 POLL_SECONDS = 2.0
 
@@ -30,6 +33,7 @@ def main() -> None:
     settings = Settings()  # pyright: ignore[reportCallIssue]
     telemetry = TelemetrySettings()
     llm = ModelSettings()
+    ops = OperationsSettings()  # pyright: ignore[reportCallIssue]
     configure_logging(settings)
     engine = build_engine(settings.database_url.get_secret_value())
     sessions = build_session_factory(engine)
@@ -47,15 +51,26 @@ def main() -> None:
         httpx2.Client(base_url=telemetry.prometheus_url, timeout=5) as prometheus,
         httpx2.Client(base_url=telemetry.loki_url, timeout=5) as loki,
         httpx2.Client(base_url=llm.ollama_url) as ollama,
+        httpx2.Client(base_url=ops.ops_url) as ops_control,
     ):
         source = LiveSource(prometheus, loki)
         model = OllamaProvider(ollama, llm.llm_model, llm.llm_context_tokens)
+        operations = OpsControl(ops_control, ops.ops_token)
 
         def work() -> bool:
             with sessions() as session:
                 if count := fail_interrupted(session, utc_now()):
                     log.warning("investigations_interrupted", count=count)
-            return run_next(sessions, source, model)
+                if count := give_up_on_interrupted(session, utc_now()):
+                    log.warning("repairs_interrupted", count=count)
+                if count := close_unanswered(session, utc_now()):
+                    log.info("requests_closed", count=count)
+            # Repairs first, because an approval expires and an investigation can wait.
+            return (
+                repair_next(sessions, operations)
+                or measure_repairs(sessions, source)
+                or run_next(sessions, source, model)
+            )
 
         log.info("worker_started", model=model.model)
         run_until(stop, work)

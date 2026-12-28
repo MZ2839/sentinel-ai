@@ -30,6 +30,17 @@ class TelemetrySettings(BaseSettings):
     loki_url: str = "http://localhost:3100"
 
 
+class OperationsSettings(BaseSettings):
+    """How the worker asks for repairs. The API has no token, so it cannot carry one out."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="SENTINEL_", env_file=("../.env", ".env"), extra="ignore"
+    )
+
+    ops_url: str = "http://localhost:8200"
+    ops_token: SecretStr = Field(min_length=32)
+
+
 class ModelSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="SENTINEL_", env_file=("../.env", ".env"), extra="ignore"

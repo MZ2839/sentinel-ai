@@ -45,6 +45,18 @@ class EvidenceSourceError(SentinelError):
     code = "evidence_source_unavailable"
 
 
+class RepairNotDoneError(SentinelError):
+    """The repair was certainly not carried out."""
+
+    code = "repair_not_done"
+
+
+class RepairUnknownError(SentinelError):
+    """The repair may or may not have been carried out. Only a person can find out."""
+
+    code = "repair_unknown"
+
+
 class ModelUnavailableError(SentinelError):
     """The model gave no answer at all. A bad answer is a different thing."""
 

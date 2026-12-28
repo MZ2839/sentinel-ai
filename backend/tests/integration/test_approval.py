@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from threading import Barrier, Thread
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,46 +17,13 @@ from sentinel.auth.permissions import Role
 from sentinel.core.audit import AuditEntry
 from sentinel.core.db import utc_now
 from sentinel.core.errors import ConflictError
-from sentinel.incidents.models import Incident
-from sentinel.incidents.schemas import IncidentCreate
-from sentinel.incidents.service import create_incident
-from sentinel.incidents.state_machine import SYSTEM, Caller, IncidentStatus
-from sentinel.investigations.models import Investigation, InvestigationStatus
-from sentinel.remediation.catalogue import Action
+from sentinel.incidents.state_machine import SYSTEM, Caller
 from sentinel.remediation.models import Decision, RemediationExecution
-from sentinel.remediation.service import APPROVAL_TIME, close_unanswered, decide, suggest
+from sentinel.remediation.service import APPROVAL_TIME, close_unanswered, decide
 
 pytestmark = pytest.mark.integration
 
 URL = "/api/v1/remediations"
-
-
-@pytest.fixture
-def approver(sign_in: Callable[[Role], TestClient]) -> TestClient:
-    return sign_in(Role.APPROVER)
-
-
-@pytest.fixture
-def incident_id(session_factory: sessionmaker[Session]) -> UUID:
-    """An incident with a repair that waits for a person."""
-    with session_factory() as session:
-        data = IncidentCreate(title="No emails", description="Bookings work.")
-        incident_id = create_incident(session, data, SYSTEM).id
-    suggest_repair(session_factory, incident_id)
-    return incident_id
-
-
-def suggest_repair(sessions: sessionmaker[Session], incident_id: UUID) -> None:
-    """As if an investigation had just found that the worker is paused."""
-    with sessions() as session:
-        incident = session.get_one(Incident, incident_id)
-        incident.status = IncidentStatus.INVESTIGATING
-        found = Investigation(id=uuid4(), incident_id=incident_id)
-        found.status = InvestigationStatus.COMPLETED
-        session.add(found)
-        session.flush()
-        suggest(session, incident, found.id, Action.RESUME_WORKER, utc_now())
-        session.commit()
 
 
 def requests(client: TestClient, incident_id: UUID) -> list[dict[str, Any]]:
@@ -161,11 +128,11 @@ def test_approval_covers_only_what_the_person_read(
 
 
 def test_a_hash_for_one_request_does_not_approve_another(
-    approver: TestClient, incident_id: UUID, session_factory: sessionmaker[Session]
+    approver: TestClient, incident_id: UUID, suggest_repair: Callable[[UUID], None]
 ) -> None:
     [first] = requests(approver, incident_id)
     answer(approver, first, decision="rejected")
-    suggest_repair(session_factory, incident_id)
+    suggest_repair(incident_id)
     second = requests(approver, incident_id)[0]
     assert second["id"] != first["id"]
     assert answer(approver, second, request_hash=first["request_hash"])[0] == 409
@@ -197,7 +164,7 @@ def test_a_request_is_left_alone_until_it_expires(
 
 
 def test_an_old_request_cannot_be_approved_after_the_incident_moved_on(
-    approver: TestClient, incident_id: UUID, session_factory: sessionmaker[Session]
+    approver: TestClient, incident_id: UUID, suggest_repair: Callable[[UUID], None]
 ) -> None:
     version = approver.get(f"/api/v1/incidents/{incident_id}").json()["version"]
     body = {"status": "escalated", "version": version}
@@ -207,7 +174,7 @@ def test_an_old_request_cannot_be_approved_after_the_incident_moved_on(
     assert (status, "no longer waiting" in result["error"]["message"]) == (409, True)
 
     # A new investigation makes the incident wait again. The old request must stay dead.
-    suggest_repair(session_factory, incident_id)
+    suggest_repair(incident_id)
     new, old = requests(approver, incident_id)
     assert (new["status"], old["status"]) == ("pending", "withdrawn")
     assert answer(approver, old)[0] == 409
