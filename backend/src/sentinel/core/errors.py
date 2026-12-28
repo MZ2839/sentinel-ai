@@ -43,3 +43,9 @@ class EvidenceSourceError(SentinelError):
     """Prometheus or Loki could not be read. This is not the same as finding nothing."""
 
     code = "evidence_source_unavailable"
+
+
+class ModelUnavailableError(SentinelError):
+    """The model gave no answer at all. A bad answer is a different thing."""
+
+    code = "model_unavailable"
