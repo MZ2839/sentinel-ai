@@ -1,5 +1,6 @@
 """Compares a metric with its own recent past and describes the result in a few lines."""
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from enum import StrEnum
 from statistics import fmean, median, quantiles
@@ -15,6 +16,8 @@ NOW = timedelta(minutes=1)
 STOPPED = timedelta(seconds=2 * STEP_SECONDS)
 # Two minutes of readings. With fewer, "usual" would be a guess.
 MIN_EARLIER_POINTS = 8
+# This many usual readings in a row mean that an earlier problem had ended.
+RECOVERED_POINTS = 2
 
 
 class Verdict(StrEnum):
@@ -57,9 +60,23 @@ def summarise(
     low, high = usual.low - margin, usual.high + margin
     if low <= now <= high:
         return MetricSummary(Verdict.USUAL, now, usual, None)
-    changed_at = next(point.at for point in recent if not low <= point.value <= high)
-    verdict = Verdict.HIGHER if now > high else Verdict.LOWER
-    return MetricSummary(verdict, now, usual, changed_at)
+    if now > high:
+        return MetricSummary(Verdict.HIGHER, now, usual, _began(recent, lambda v: v > high))
+    return MetricSummary(Verdict.LOWER, now, usual, _began(recent, lambda v: v < low))
+
+
+def _began(recent: list[Point], unusual: Callable[[float], bool]) -> datetime | None:
+    """When the present change began, and not some brief one before it that recovered."""
+    began: datetime | None = None
+    usual_in_a_row = 0
+    for point in reversed(recent):
+        if unusual(point.value):
+            began, usual_in_a_row = point.at, 0
+        elif began:
+            usual_in_a_row += 1
+            if usual_in_a_row == RECOVERED_POINTS:
+                break
+    return began
 
 
 def _usual_range(values: list[float]) -> UsualRange | None:
@@ -85,7 +102,7 @@ def collect_metric(source: EvidenceSource, metric: Metric, window: Window) -> Ev
         lines.append("Usual: not known, because there is too little earlier data.")
     lines.append(f"Compared with usual: {summary.verdict}.")
     if summary.changed_at:
-        event = "First unusual reading"
+        event = "Unusual since"
         if summary.verdict is Verdict.MISSING:
             event = "Last reading"
         elif summary.changed_at == recent[0].at:

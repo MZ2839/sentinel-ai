@@ -86,7 +86,7 @@ In each fault customers see late emails and the queue grows. The investigator ha
 
 | Suite | Tests | Runs in CI |
 |---|---|---|
-| Platform, unit and PostgreSQL integration | 306 | Yes |
+| Platform, unit and PostgreSQL integration | 310 | Yes |
 | Simulated company, unit | 37 | Yes |
 | Live faults and the first repair, in the running stack | 7 | No, they take about 4 minutes and run locally |
 

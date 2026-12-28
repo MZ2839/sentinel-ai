@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 27 December 2026
-**Current phase:** Phase 3, the first complete investigation. Steps 1, 2, 3a and 3b are merged. Step 3c is on the branch `investigations`.
+**Current phase:** Phase 3, the first complete investigation. Steps 1 to 3 are merged. A live test of step 3 is recorded on the branch `live-investigation`.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -34,11 +34,27 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 2. `ops-control`, which can resume the worker | Merged. Sentinel does not call it yet. See [the guide](docs/learning/phase-3-ops-control.md). |
 | 3a. Evidence from metrics and logs | Merged. See [the guide](docs/learning/phase-3-evidence.md). |
 | 3b. Runbooks, and search over them | Merged. See [the guide](docs/learning/phase-3-runbooks.md). |
-| 3c. Evidence stored with each investigation | Tested, including in real containers with a healthy system. Faults were tested with a recording. See [the guide](docs/learning/phase-3-investigations.md). |
+| 3c. Evidence stored with each investigation | Merged. Tested in real containers with a healthy system and with `kp-q1` live. The other faults were tested with recordings. See [the guide](docs/learning/phase-3-investigations.md). |
 | 4. AI diagnosis with checked citations (needs Ollama) | Planned |
 | 5. Approval, action and measured verification | Planned |
 
 ## Test results
+
+27 December 2026, local model on the RTX 5070 Ti, called from the worker's container:
+
+- `ministral-3:14b` in Ollama 0.40.26, with a context of 16,384 tokens, ran entirely on the GPU. It added about 12 GB, which left 3 GB free.
+- The first call took 62 seconds, of which 33 were loading the model. The next four took about 2.5 seconds each, at 85 tokens a second. Ollama unloads a model after five idle minutes, so this wait will return.
+- Given the stored evidence from the live `kp-q1` investigation (2,652 tokens with the instructions), all five answers matched the schema, cited only evidence that exists and named the right cause. This is not a measure of accuracy: it is one easy case asked five times, with a trial prompt and a list of 10 causes, and one log line nearly states the answer.
+
+27 December 2026, first investigation of a live fault:
+
+- 310 platform tests passed after the correction below: 219 unit and 91 integration. Ruff and Pyright (strict): no errors.
+- `kp-q1` was investigated once in real containers, 100 seconds after it started. It took under two seconds and gave 25 items of evidence, about 8,300 characters. What to expect was written down first.
+- As expected: email rate lower, email delay missing, queue higher, every other metric usual, and one new `consumption_paused` line. The runbook `notifier-pausing` came 3rd of 6. Nothing mentioned the simulation.
+- Not as expected: the evidence said the email rate was first unusual at 11:02:01, but the fault started at 11:04:50. One low reading, which recovered at once, was taken as the start. The recordings did not show this. It is now corrected: with the readings from that fault, the evidence says 11:05:16.
+- A healthy investigation just before it found every metric usual. Its only unusual items were four log lines from faults an hour earlier.
+- After the reset, all six baseline conditions held again.
+- The local database was upgraded from migration 0001 to 0005. It held no incidents, so this did not test upgrading real data.
 
 27 December 2026, investigations:
 
@@ -98,13 +114,14 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | Demo passwords and the operations token in `.env` | Added, randomly generated |
 | Docker commands inside Ubuntu | Working. Docker Desktop connects to the default WSL distribution, which is Ubuntu. |
 | Ubuntu password for `sudo` | Not set. From Windows: `wsl -d Ubuntu -u root passwd manue` |
-| Ollama, Node | Not installed. Needed in Phases 3 and 6. |
+| Ollama 0.40.26 on Windows, with `ministral-3:14b` (9.1 GB) | Working. Cloud features are off (`OLLAMA_NO_CLOUD=1`). It listens on this computer only, and containers reach it through `host.docker.internal`. It starts with Windows. |
+| Node | Not installed. Needed in Phase 6. |
 
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md). A sixth, the runbook that is current but wrong, is in [docs/learning/phase-3-runbooks.md](docs/learning/phase-3-runbooks.md) and is needed before step 4.
-2. Review and merge the pull request for `investigations`.
-3. Phase 3, step 4: AI diagnosis with checked citations. It needs Ollama and one model (7 to 14 GB), which the developer has to agree to first.
+2. Review and merge the pull request for `live-investigation`.
+3. Phase 3, step 4: AI diagnosis with checked citations. Ollama and the model are ready. Set the context size in each request, because Ollama's default on this card is only 4,096 tokens and its OpenAI-compatible API cannot change it.
 
 ## Decisions
 
@@ -125,6 +142,7 @@ Changed during Phase 2:
 
 Changed during Phase 3:
 
+- Development starts with `ministral-3:14b`, chosen by the developer, and not with `qwen3.5:9b`. It leaves less memory for context. The evaluation will still compare models.
 - Accounts and login live in their own `auth` module and not in `core`, because they have tables and rules of their own.
 - `users` gains a name, so that timelines can show who made a change without showing an email address.
 - `ops-control` needs a token as well as its own network. The architecture relied on separate credentials and networks without saying how callers prove who they are.
@@ -138,11 +156,10 @@ Changed during Phase 3:
 ## Not yet verified
 
 - Token use per investigation is an assumption.
-- An investigation of a live fault from start to finish. Only a healthy system and recordings have been used.
+- Live investigations of `kp-q2` and `kp-q3`. `kp-q1` has been investigated live once.
 - Whether traces of a repaired fault mislead the diagnosis. They stay in the evidence for about 70 minutes.
 - The live fault tests do not run in CI.
 - How well runbook search works in general. It has been measured on three similar cases, with runbooks and faults by the same author.
 - Each fault has one recording, from one moment. How the evidence looks at other times is tested only with made-up readings.
-- Licences for `qwen3.5` and `gemma4` need checking before use.
 - Some AWS prices are estimates (marked in the plan).
 - Whether Amazon RDS supports PostgreSQL 18 with pgvector 1.0.
