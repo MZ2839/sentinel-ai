@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 28 December 2026
-**Current phase:** Phase 3, the first complete investigation. Steps 1 to 3 are merged. A runbook that is current but wrong is on the branch `wrong-runbook`.
+**Current phase:** Phase 3, the first complete investigation. Steps 1 to 3 are merged. Step 4, the AI diagnosis, is built and tested on the branch `diagnosis`. It runs from end to end but is often wrong.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -20,7 +20,7 @@
 |---|---|
 | Each fault can be started, seen in metrics and logs, and reset automatically | Tested live for all three |
 | Resetting returns metrics to baseline | Tested live for all three |
-| The AI-facing components cannot see the injected cause | Tested live for logs, metrics and network access. The prompts do not exist yet, so scanning them is a Phase 3 task. |
+| The AI-facing components cannot see the injected cause | Tested live for logs, metrics and network access. A unit test checks the model's question for all three faults. |
 
 The first three faults are the whole queue-backlog family: worker paused, malformed message, traffic surge.
 
@@ -34,11 +34,33 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 2. `ops-control`, which can resume the worker | Merged. Sentinel does not call it yet. See [the guide](docs/learning/phase-3-ops-control.md). |
 | 3a. Evidence from metrics and logs | Merged. See [the guide](docs/learning/phase-3-evidence.md). |
 | 3b. Runbooks, and search over them | Merged. See [the guide](docs/learning/phase-3-runbooks.md). |
-| 3c. Evidence stored with each investigation | Merged. Tested in real containers with a healthy system and with `kp-q1` live. The other faults were tested with recordings. See [the guide](docs/learning/phase-3-investigations.md). |
-| 4. AI diagnosis with checked citations (needs Ollama) | Planned |
+| 3c. Evidence stored with each investigation | Merged. Tested in real containers with a healthy system and with all three faults live. See [the guide](docs/learning/phase-3-investigations.md). |
+| 4. AI diagnosis with checked citations | Implemented and tested. **Accuracy is poor**: 1 of 3 live faults. See [the guide](docs/learning/phase-3-diagnosis.md). |
 | 5. Approval, action and measured verification | Planned |
 
 ## Test results
+
+28 December 2026, AI diagnosis:
+
+- 365 platform tests passed: 263 unit and 102 integration. None needs a model. Ruff and Pyright (strict): no errors.
+- `ministral-3:14b` was tried on recordings and then on live faults in real containers. The expected answers were written first. Each result is one run at temperature 0.
+
+| Case | Right answer | Recordings, version 1 | Recordings, version 2 | Live, version 2 |
+|---|---|---|---|---|
+| `kp-q1` | `worker_paused` | Right | Right | Right |
+| `kp-q2` | `malformed_message` | **Wrong**: `worker_stopped` | **Wrong**: `worker_stopped` | **Wrong**: `worker_stopped` |
+| `kp-q3` | `traffic_surge` | **Wrong**: `worker_stopped` | Right | **Wrong**: `worker_paused` |
+| Nothing broken | Anything that is not `supported` | Acceptable | Acceptable | **Wrong**: `worker_stopped`, `supported` |
+| **Faults diagnosed correctly** | | **1 of 3** | **2 of 3** | **1 of 3** |
+
+- Version 2 changed the instructions (ask for the root cause and not a symptom) and corrected evidence that said a line written once had "stopped". This was the only round of tuning, and it was done after seeing these cases. Version 2 is therefore not a fair test of new ones.
+- Every wrong diagnosis of a fault was `supported`, so the rules caught none of them. The right cause was always second or third.
+- The live faults all started within six minutes. `kp-q3` was blamed on the earlier pause, and the answer cites its log lines. The healthy system was checked about a minute after recovering, while the delay metric was still unusual. Lines from earlier faults were labelled "This kind of line is new", with their times. That leftovers caused these two errors is likely but not tested separately. `kp-q2` was wrong without leftovers too.
+- No answer that was accepted cited evidence that did not exist. One live answer was refused, for a cause with nothing in support, and the second attempt was accepted.
+- The wrong runbook changed no leading cause in the version 1 trial, which ran with and without it. Later trials always included it.
+- A live investigation took 10 to 15 seconds with the model loaded, for 31 to 35 items of evidence, 4,000 to 4,500 tokens in and 520 to 760 out for each call.
+- After each reset all six baseline conditions held again, and no fault was left active.
+- Ollama refuses a question that is too long when `truncate` is false. This was tried, because its documentation page does not list the option.
 
 28 December 2026, a runbook that is current but wrong:
 
@@ -126,8 +148,8 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
-2. Review and merge the pull request for `wrong-runbook`.
-3. Phase 3, step 4: AI diagnosis with checked citations. Ollama and the model are ready. Set the context size in each request, because Ollama's default on this card is only 4,096 tokens and its OpenAI-compatible API cannot change it.
+2. Review and merge the pull request for `diagnosis`.
+3. Decide the order of the next two: step 5 (approval, action and measured verification), or the evaluation cases. The diagnosis should not be tuned again before there are more cases, some of them kept aside. They should include faults that follow each other closely and a system that has just recovered.
 
 ## Decisions
 
@@ -156,14 +178,20 @@ Changed during Phase 3:
 - Step 3 is split into three parts, so that each can be reviewed alone.
 - Runbooks are searched with the incident report and the unusual evidence together, not with the report alone. This means that metrics and logs must be collected first.
 - The worker is behind the Compose profile `investigate`, because Docker will not start a container on a network that does not exist yet.
-- The tables for steps, tool calls and model calls wait for step 4. `evidence` has no content hash, because a trigger already blocks changes.
+- `evidence` has no content hash, because a trigger already blocks changes.
+- LangGraph is left out, as agreed with the developer. The investigation makes one model call, with no classification or planning step, so plain Python is enough. It is reconsidered if the model can ask for more evidence.
+- Ollama is called through its own API, because the OpenAI-compatible one cannot set the context size and the default on this card is 4,096 tokens.
+- The model provider returns text and the caller validates it, so that refused answers are recorded and counted.
+- The model is not asked for quotations, because each piece of evidence is short.
+- A supported diagnosis needs an unusual metric and a log line, not any two sources. Runbooks never count.
+- `model_calls` belongs directly to an investigation. The tables for steps and tool calls wait until the model can ask for more evidence.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
 ## Not yet verified
 
-- Token use per investigation is an assumption.
-- Live investigations of `kp-q2` and `kp-q3`. `kp-q1` has been investigated live once.
-- Whether traces of a repaired fault mislead the diagnosis. They stay in the evidence for about 70 minutes.
+- How accurate the diagnosis is. Four cases with one run each cannot show it.
+- Whether leftovers from a repaired fault caused the live errors. The same faults have not been tried live with an hour between them.
+- Why `kp-q2` is called `worker_stopped`. The worker writes a log event with that same name, which may be the reason.
 - The live fault tests do not run in CI.
 - How well runbook search works in general. It has been measured on three similar cases, with runbooks and faults by the same author.
 - Each fault has one recording, from one moment. How the evidence looks at other times is tested only with made-up readings.

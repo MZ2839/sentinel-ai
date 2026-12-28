@@ -6,7 +6,7 @@ A guided tour of how Sentinel AI collects evidence in the background and keeps i
 
 An operator starts an investigation of an incident. The API saves it as queued and replies at once. A separate process, the worker, takes it from the queue, reads metrics, logs and runbooks, and saves what it found as `E1`, `E2` and so on. Nobody can change that evidence afterwards, including the application.
 
-There is no diagnosis yet. That is step 4, and it will cite these labels.
+This guide covers collecting the evidence. The diagnosis that cites these labels came next, and has [its own guide](phase-3-diagnosis.md).
 
 ## Try it
 
@@ -78,6 +78,6 @@ It keeps about seven days. A diagnosis may be questioned after that, and by then
 
 ## Your exercise
 
-There is no new one. The runbook that is current but wrong, from the [previous guide](phase-3-runbooks.md), is needed before step 4.
+There is no new one.
 
 If you want to see idea 4 happen, start an investigation with no worker running and set its row to `running` with an old `started_at`. Then start the worker and read its log.

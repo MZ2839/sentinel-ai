@@ -19,7 +19,8 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Evidence from metrics and logs, compared with what was usual | Working |
 | Runbook search, using the report and whatever the metrics and logs show to be unusual | Working |
 | Investigations that run in the background and keep numbered evidence that cannot be changed | Working |
-| AI diagnosis, approval and verified fixes | Next |
+| AI diagnosis by a local model, with citations that are checked and weak answers given to a person | Working. **Not yet reliable**: see [the results](#results-so-far). |
+| Approval and verified fixes | Next |
 | Evaluation against baselines, with confidence intervals | Planned |
 | Web interface | Planned |
 
@@ -49,9 +50,10 @@ flowchart LR
     parcels --> loki
     worker --> loki
 
-    investigator[AI investigator] -.-> prom
-    investigator -.-> loki
-    investigator -.->|diagnosis with citations| api
+    investigator[AI investigator] --> prom
+    investigator --> loki
+    investigator -->|diagnosis with citations| db
+    investigator --> model[Local AI model]
     api -.->|approved actions only| worker
 ```
 
@@ -80,13 +82,26 @@ In each fault customers see late emails and the queue grows. The investigator ha
 | Runbooks are versioned, and changed text under an old version is refused, so a citation always points to what it quoted | [service.py](backend/src/sentinel/knowledge/service.py) |
 | The job queue is a PostgreSQL table, so an incident and its investigation are saved together or not at all | [service.py](backend/src/sentinel/investigations/service.py) |
 | The repair service's database user can only delete one flag, so a bug in it cannot cause a fault | [ops_control.py](demo/src/kookaburra/ops_control.py) |
+| The model picks a cause from a list and cites evidence. Ordinary code checks the citations and decides whether they are enough. | [diagnosis.py](backend/src/sentinel/investigations/diagnosis.py) |
 | No component can use the Docker socket, including log collection | [compose.demo.yaml](compose.demo.yaml) |
+
+## Results so far
+
+The AI diagnosis works from end to end, but **it is not accurate enough to rely on**. Three simulated faults and a healthy system were tried once each, so these are examples and not an accuracy rate.
+
+| Trial | Faults diagnosed correctly | Healthy system |
+|---|---|---|
+| Recorded evidence, first version | 1 of 3 | Correctly given no supported cause |
+| Recorded evidence, second version | 2 of 3 | Correctly given no supported cause |
+| Live faults, one after another, second version | 1 of 3 | **Wrongly** given a supported cause |
+
+Every cited piece of evidence existed, yet every wrong diagnosis also passed the checks. Log lines left over from an earlier fault are the likely reason for some of the live errors. [The guide](docs/learning/phase-3-diagnosis.md) has the detail. More cases, some of them kept aside, come before any more tuning.
 
 ## Tests
 
 | Suite | Tests | Runs in CI |
 |---|---|---|
-| Platform, unit and PostgreSQL integration | 310 | Yes |
+| Platform, unit and PostgreSQL integration | 365 | Yes |
 | Simulated company, unit | 37 | Yes |
 | Live faults and the first repair, in the running stack | 7 | No, they take about 4 minutes and run locally |
 
@@ -119,7 +134,10 @@ rm cookies.txt        # anyone with this file can act as you until you sign out
 
 The API only accepts connections from your own computer.
 
-Investigations need the worker, which reads the simulated company's metrics and logs. Start that company first, as described below, then:
+Investigations need two more things:
+
+- **A local AI model.** Install [Ollama](https://ollama.com) and run `ollama pull ministral-3:14b` (9.1 GB). It needs about 12 GB of memory on the graphics card. To use another model, set `SENTINEL_LLM_MODEL` in `.env`. Without a model, evidence is still collected and kept.
+- **The worker**, which reads the simulated company's metrics and logs. Start that company first, as described below, then:
 
 ```bash
 docker compose --profile investigate up --build --detach --wait
@@ -177,4 +195,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md): guided tour of evidence from metrics and logs
 - [docs/learning/phase-3-runbooks.md](docs/learning/phase-3-runbooks.md): guided tour of runbooks and search
 - [docs/learning/phase-3-investigations.md](docs/learning/phase-3-investigations.md): guided tour of the worker and stored evidence
+- [docs/learning/phase-3-diagnosis.md](docs/learning/phase-3-diagnosis.md): guided tour of the AI diagnosis and its checks
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief
