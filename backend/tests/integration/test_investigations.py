@@ -1,6 +1,7 @@
-"""Runs investigations against recordings, so nothing but the database is needed."""
+"""Runs investigations with recordings and prepared answers, so only the database is needed."""
 
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Mapping
 from datetime import timedelta
 from pathlib import Path
 from threading import Barrier, Thread
@@ -15,14 +16,22 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from sentinel.auth.permissions import Role
 from sentinel.core.db import utc_now
-from sentinel.core.errors import ConflictError, EvidenceSourceError, VersionConflictError
+from sentinel.core.errors import (
+    ConflictError,
+    EvidenceSourceError,
+    ModelUnavailableError,
+    VersionConflictError,
+)
 from sentinel.evidence.catalogue import Metric, Service
-from sentinel.evidence.items import EvidenceItem, EvidenceKind, Window
+from sentinel.evidence.collect import collect_all
+from sentinel.evidence.items import EvidenceItem, EvidenceKind, Window, label
 from sentinel.evidence.recording import RecordedSource, Recording
 from sentinel.evidence.sources import EventCount, EvidenceSource, Period, Point
 from sentinel.incidents.models import Incident
-from sentinel.incidents.state_machine import SYSTEM
+from sentinel.incidents.service import transition_incident
+from sentinel.incidents.state_machine import SYSTEM, Caller, IncidentStatus
 from sentinel.investigations import run as run_module
+from sentinel.investigations.diagnosis import MAX_ATTEMPTS, Answer, Outcome
 from sentinel.investigations.models import EndReason, Investigation
 from sentinel.investigations.run import run_next
 from sentinel.investigations.service import (
@@ -30,10 +39,13 @@ from sentinel.investigations.service import (
     claim_next,
     complete,
     fail_interrupted,
+    save_evidence,
     start_investigation,
 )
 from sentinel.knowledge.documents import read_folder
 from sentinel.knowledge.service import load_runbooks
+from sentinel.llm.provider import ModelProvider, ModelReply
+from sentinel.llm.scripted import ScriptedModel
 
 pytestmark = pytest.mark.integration
 
@@ -42,6 +54,31 @@ RECORDING = Recording.model_validate_json(
     (ROOT / "backend" / "tests" / "recordings" / "kp-q1.json").read_text()
 )
 URL = "/api/v1/incidents"
+
+
+def find_label(words: str) -> str:
+    """The name that the recorded evidence with these words will be given."""
+    items = collect_all(RecordedSource(RECORDING), Window.ending(RECORDING.ended_at))
+    [number] = [n for n, item in enumerate(items, start=1) if words in item.content]
+    return label(number)
+
+
+QUEUE = find_label("Notifications waiting in the queue")
+PAUSED = find_label('"consumption_paused"')
+
+
+def answer(
+    cause: str = "worker_paused",
+    supports: tuple[str, ...] = (QUEUE, PAUSED),
+    explanation: str = "It was paused.",
+) -> str:
+    proposal = {
+        "explanation": explanation,
+        "cause": cause,
+        "supports": supports,
+        "contradicts": ["E1"],
+    }
+    return json.dumps({"causes": [proposal]})
 
 
 def report(client: TestClient) -> str:
@@ -59,11 +96,20 @@ def read(client: TestClient, investigation: dict[str, Any]) -> dict[str, Any]:
     return client.get(f"/api/v1/investigations/{investigation['id']}").json()
 
 
-def run(sessions: sessionmaker[Session], source: RecordedSource | None = None) -> bool:
-    return run_next(sessions, source or RecordedSource(RECORDING), lambda: RECORDING.ended_at)
+def run(
+    sessions: sessionmaker[Session],
+    source: RecordedSource | None = None,
+    model: ModelProvider | None = None,
+) -> bool:
+    return run_next(
+        sessions,
+        source or RecordedSource(RECORDING),
+        model or ScriptedModel(answer()),
+        lambda: RECORDING.ended_at,
+    )
 
 
-def test_an_investigation_from_start_to_stored_evidence(
+def test_an_investigation_from_start_to_diagnosis(
     client: TestClient, session_factory: sessionmaker[Session]
 ) -> None:
     with session_factory() as session:
@@ -84,6 +130,20 @@ def test_an_investigation_from_start_to_stored_evidence(
     [paused] = [item for item in evidence if '"consumption_paused"' in item["content"]]
     assert paused["unusual"]
     assert any("Runbook: notifier-pausing, version 2" in item["source_ref"] for item in evidence)
+
+    assert result["outcome"] == "supported"
+    assert result["hypotheses"] == [
+        {
+            "cause": "worker_paused",
+            "explanation": "It was paused.",
+            "supports": [QUEUE, PAUSED],
+            "contradicts": ["E1"],
+        }
+    ]
+    [call] = result["model_calls"]
+    assert (call["model"], call["input_tokens"], call["refused"]) == ("scripted", 100, None)
+    # A person still has to act on it, so the incident waits for them.
+    assert client.get(f"{URL}/{incident_id}").json()["status"] == "investigating"
 
     events = client.get(f"{URL}/{incident_id}/events").json()
     assert [(event["event_type"], event["actor"]) for event in events] == [
@@ -212,6 +272,134 @@ def test_evidence_that_cannot_be_saved_fails_at_once(
     start(client, incident_id)
 
 
+@pytest.mark.parametrize(
+    ("given", "outcome", "note"),
+    [
+        (answer("unknown", ()), "unknown", "could not be found"),
+        (answer(supports=(PAUSED,)), "unsupported", "both a metric and a log"),
+    ],
+)
+def test_a_weak_diagnosis_is_kept_and_goes_to_a_person(
+    client: TestClient,
+    session_factory: sessionmaker[Session],
+    given: str,
+    outcome: str,
+    note: str,
+) -> None:
+    incident_id = report(client)
+    investigation = start(client, incident_id)
+    run(session_factory, model=ScriptedModel(given))
+    result = read(client, investigation)
+    assert (result["status"], result["outcome"]) == ("completed", outcome)
+    assert len(result["hypotheses"]) == 1
+    assert client.get(f"{URL}/{incident_id}").json()["status"] == "escalated"
+    last = client.get(f"{URL}/{incident_id}/events").json()[-1]
+    assert (last["event_type"], last["actor"]) == ("status_changed", "system")
+    assert note in last["payload"]["note"]
+    start(client, incident_id)  # a person can still ask again
+
+
+def test_a_refused_answer_is_explained_and_asked_for_again(
+    client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    investigation = start(client, report(client))
+    model = ScriptedModel(answer(supports=("E999",)), answer())
+    run(session_factory, model=model)
+    result = read(client, investigation)
+    assert result["outcome"] == "supported"
+    assert [call["refused"] for call in result["model_calls"]] == [
+        "There is no evidence called E999.",
+        None,
+    ]
+    assert "There is no evidence called E999." in model.prompts[1]
+
+
+def test_when_every_answer_is_refused_a_person_takes_over_with_the_evidence(
+    client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    incident_id = report(client)
+    investigation = start(client, incident_id)
+    run(session_factory, model=ScriptedModel(*["not JSON"] * MAX_ATTEMPTS))
+    result = read(client, investigation)
+    assert (result["status"], result["end_reason"]) == ("failed", EndReason.ANSWER_REFUSED)
+    assert (result["outcome"], result["hypotheses"]) == (None, [])
+    assert result["evidence"]
+    assert len(result["model_calls"]) == MAX_ATTEMPTS
+    assert client.get(f"{URL}/{incident_id}").json()["status"] == "escalated"
+
+
+def test_without_a_model_the_evidence_is_kept_and_it_can_be_tried_again(
+    client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    incident_id = report(client)
+    investigation = start(client, incident_id)
+    away = ModelUnavailableError("The AI model did not answer in time.")
+    run(session_factory, model=ScriptedModel(away))
+    result = read(client, investigation)
+    assert (result["status"], result["end_reason"]) == ("failed", EndReason.MODEL_UNAVAILABLE)
+    assert result["detail"] == "The AI model did not answer in time. The evidence was kept."
+    assert result["evidence"]
+    assert client.get(f"{URL}/{incident_id}").json()["status"] == "investigating"
+    start(client, incident_id)
+
+
+def test_words_from_a_model_that_the_database_refuses_are_replaced(
+    client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    investigation = start(client, report(client))
+    twice = answer(supports=(QUEUE, PAUSED, PAUSED), explanation="It was\x00 paused.")
+    run(session_factory, model=ScriptedModel(twice))
+    [hypothesis] = read(client, investigation)["hypotheses"]
+    assert hypothesis["explanation"] == "It was\ufffd paused."
+    assert hypothesis["supports"] == [QUEUE, PAUSED]
+
+
+class WatchingModel(ScriptedModel):
+    """Does something while the model would be thinking."""
+
+    def __init__(self, given: str, meanwhile: Callable[[], None]) -> None:
+        super().__init__(given)
+        self._meanwhile = meanwhile
+
+    def ask(
+        self, system: str, prompt: str, schema: Mapping[str, Any], seconds: float
+    ) -> ModelReply:
+        self._meanwhile()
+        return super().ask(system, prompt, schema, seconds)
+
+
+def test_a_person_who_acts_while_the_model_is_thinking_is_not_overruled(
+    client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    incident_id = report(client)
+    investigation = start(client, incident_id)
+    person = Caller.person(UUID(investigation["requester"]["id"]))
+
+    def resolve() -> None:
+        with session_factory() as session:
+            version = session.get_one(Incident, UUID(incident_id)).version
+            transition_incident(
+                session, UUID(incident_id), IncidentStatus.RESOLVED, person, version
+            )
+
+    run(session_factory, model=WatchingModel(answer("unknown", ()), resolve))
+    assert read(client, investigation)["outcome"] == "unknown"
+    assert client.get(f"{URL}/{incident_id}").json()["status"] == "resolved"
+
+
+def test_no_database_connection_is_held_while_the_model_is_thinking(
+    client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    start(client, report(client))
+    engine = session_factory.kw["bind"]
+    in_use: list[int] = []
+    run(
+        session_factory,
+        model=WatchingModel(answer(), lambda: in_use.append(engine.pool.checkedout())),
+    )
+    assert in_use == [0]
+
+
 def test_no_database_connection_is_held_while_waiting_for_telemetry(
     client: TestClient, session_factory: sessionmaker[Session]
 ) -> None:
@@ -256,14 +444,25 @@ def test_an_abandoned_investigation_is_ended_and_a_late_result_is_dropped(
         assert fail_interrupted(session, began + TIME_LIMIT) == 0
         assert fail_interrupted(session, began + TIME_LIMIT + timedelta(seconds=1)) == 1
 
-        assert not complete(session, job.investigation_id, [])
+        assert not save_evidence(session, job, [])
+        late = Answer.model_validate_json(answer())
+        assert not complete(session, job, late, Outcome.SUPPORTED)
     result = read(client, investigation)
     assert (result["status"], result["end_reason"]) == ("failed", EndReason.INTERRUPTED)
     start(client, incident_id)  # nothing is left blocking another attempt
 
 
-@pytest.mark.parametrize("statement", ["UPDATE evidence SET content = 'x'", "DELETE FROM evidence"])
-def test_evidence_cannot_be_changed(
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE evidence SET content = 'x'",
+        "DELETE FROM evidence",
+        "UPDATE hypotheses SET cause = 'x'",
+        "DELETE FROM hypothesis_evidence",
+        "DELETE FROM model_calls",
+    ],
+)
+def test_evidence_and_diagnosis_cannot_be_changed(
     client: TestClient, engine: Engine, session_factory: sessionmaker[Session], statement: str
 ) -> None:
     start(client, report(client))

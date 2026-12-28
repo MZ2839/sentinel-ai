@@ -68,6 +68,14 @@ services:
       <<: *backend-environment
       SENTINEL_PROMETHEUS_URL: http://prometheus:9090
       SENTINEL_LOKI_URL: http://loki:3100
+      # Ollama runs on this computer and not in a container, so that Docker never needs the
+      # graphics card.
+      SENTINEL_OLLAMA_URL: ${SENTINEL_OLLAMA_URL:-http://host.docker.internal:11434}
+      SENTINEL_LLM_MODEL: ${SENTINEL_LLM_MODEL:-ministral-3:14b}
+    # Docker Desktop knows this name already. Docker on Linux does not.
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    # Time to finish an answer that the model has started. The default is ten seconds.
+    stop_grace_period: 30s
     networks: [default, telemetry]
     depends_on:
       migrate: { condition: service_completed_successfully }
