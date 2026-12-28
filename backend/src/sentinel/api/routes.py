@@ -25,6 +25,8 @@ from sentinel.incidents.schemas import (
 from sentinel.incidents.state_machine import Caller
 from sentinel.investigations import service as investigations
 from sentinel.investigations.schemas import InvestigationDetail, InvestigationOut
+from sentinel.remediation import service as remediation
+from sentinel.remediation.schemas import DecisionRequest, RemediationOut
 
 log = structlog.get_logger()
 
@@ -35,6 +37,7 @@ incidents = APIRouter(
 )
 # A route with a parameter of this type accepts only people who may change incidents.
 IncidentManager = Annotated[User, Depends(require(Permission.MANAGE_INCIDENTS))]
+ActionApprover = Annotated[User, Depends(require(Permission.APPROVE_ACTIONS))]
 
 
 @health.get("/live")
@@ -115,3 +118,23 @@ def list_investigations(session: SessionDep, incident_id: UUID) -> object:
 @incidents.get("/investigations/{investigation_id}", response_model=InvestigationDetail)
 def get_investigation(session: SessionDep, investigation_id: UUID) -> object:
     return investigations.get_investigation(session, investigation_id)
+
+
+@incidents.get("/incidents/{incident_id}/remediations", response_model=list[RemediationOut])
+def list_remediations(session: SessionDep, incident_id: UUID) -> object:
+    return remediation.list_requests(session, incident_id)
+
+
+@incidents.get("/remediations/{request_id}", response_model=RemediationOut)
+def get_remediation(session: SessionDep, request_id: UUID) -> object:
+    return remediation.get_request(session, request_id)
+
+
+@incidents.post("/remediations/{request_id}/decision", response_model=RemediationOut)
+def decide_remediation(
+    session: SessionDep, user: ActionApprover, request_id: UUID, data: DecisionRequest
+) -> object:
+    """Approve or reject one repair. Send back the `request_hash` that you read."""
+    return remediation.decide(
+        session, request_id, data.decision, data.request_hash, Caller.person(user.id), data.note
+    )

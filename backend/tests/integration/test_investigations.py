@@ -142,8 +142,12 @@ def test_an_investigation_from_start_to_diagnosis(
     ]
     [call] = result["model_calls"]
     assert (call["model"], call["input_tokens"], call["refused"]) == ("scripted", 100, None)
-    # A person still has to act on it, so the incident waits for them.
-    assert client.get(f"{URL}/{incident_id}").json()["status"] == "investigating"
+    # The repair comes from the catalogue. It waits for a person, and nothing has been done.
+    assert client.get(f"{URL}/{incident_id}").json()["status"] == "awaiting_approval"
+    [request] = client.get(f"{URL}/{incident_id}/remediations").json()
+    assert request["investigation_id"] == queued["id"]
+    assert (request["action"], request["target"]) == ("resume_worker", "notifier-worker")
+    assert (request["status"], request["approval"], request["execution"]) == ("pending", None, None)
 
     events = client.get(f"{URL}/{incident_id}/events").json()
     assert [(event["event_type"], event["actor"]) for event in events] == [
@@ -151,8 +155,10 @@ def test_an_investigation_from_start_to_diagnosis(
         ("status_changed", "operator"),
         ("investigation_started", "operator"),
         ("investigation_finished", "system"),
+        ("repair_suggested", "system"),
+        ("status_changed", "system"),
     ]
-    assert events[-1]["payload"]["investigation_id"] == queued["id"]
+    assert events[3]["payload"]["investigation_id"] == queued["id"]
 
 
 def test_only_one_can_be_active_for_each_incident(
@@ -165,7 +171,7 @@ def test_only_one_can_be_active_for_each_incident(
     assert "is already being investigated" in second.json()["error"]["message"]
     start(client, report(client))  # another incident is not affected
 
-    run(session_factory)
+    run(session_factory, model=ScriptedModel(answer(supports=(PAUSED,))))
     again = start(client, incident_id)
     listed = client.get(f"{URL}/{incident_id}/investigations").json()
     assert [item["id"] for item in listed] == [again["id"], first["id"]]
@@ -277,9 +283,10 @@ def test_evidence_that_cannot_be_saved_fails_at_once(
     [
         (answer("unknown", ()), "unknown", "could not be found"),
         (answer(supports=(PAUSED,)), "unsupported", "both a metric and a log"),
+        (answer("traffic_surge"), "supported", "no permitted repair"),
     ],
 )
-def test_a_weak_diagnosis_is_kept_and_goes_to_a_person(
+def test_a_diagnosis_without_a_repair_is_kept_and_goes_to_a_person(
     client: TestClient,
     session_factory: sessionmaker[Session],
     given: str,
@@ -296,6 +303,7 @@ def test_a_weak_diagnosis_is_kept_and_goes_to_a_person(
     last = client.get(f"{URL}/{incident_id}/events").json()[-1]
     assert (last["event_type"], last["actor"]) == ("status_changed", "system")
     assert note in last["payload"]["note"]
+    assert client.get(f"{URL}/{incident_id}/remediations").json() == []
     start(client, incident_id)  # a person can still ask again
 
 
@@ -368,8 +376,9 @@ class WatchingModel(ScriptedModel):
         return super().ask(system, prompt, schema, seconds)
 
 
+@pytest.mark.parametrize("given", [answer("unknown", ()), answer("traffic_surge"), answer()])
 def test_a_person_who_acts_while_the_model_is_thinking_is_not_overruled(
-    client: TestClient, session_factory: sessionmaker[Session]
+    client: TestClient, session_factory: sessionmaker[Session], given: str
 ) -> None:
     incident_id = report(client)
     investigation = start(client, incident_id)
@@ -382,9 +391,10 @@ def test_a_person_who_acts_while_the_model_is_thinking_is_not_overruled(
                 session, UUID(incident_id), IncidentStatus.RESOLVED, person, version
             )
 
-    run(session_factory, model=WatchingModel(answer("unknown", ()), resolve))
-    assert read(client, investigation)["outcome"] == "unknown"
+    run(session_factory, model=WatchingModel(given, resolve))
+    assert read(client, investigation)["hypotheses"]
     assert client.get(f"{URL}/{incident_id}").json()["status"] == "resolved"
+    assert client.get(f"{URL}/{incident_id}/remediations").json() == []
 
 
 def test_no_database_connection_is_held_while_the_model_is_thinking(

@@ -45,6 +45,12 @@ class EventType(StrEnum):
     STATUS_CHANGED = "status_changed"
     INVESTIGATION_STARTED = "investigation_started"
     INVESTIGATION_FINISHED = "investigation_finished"
+    REPAIR_SUGGESTED = "repair_suggested"
+    REPAIR_APPROVED = "repair_approved"
+    REPAIR_REJECTED = "repair_rejected"
+    REPAIR_EXPIRED = "repair_expired"
+    REPAIR_FINISHED = "repair_finished"
+    REPAIR_MEASURED = "repair_measured"
 
 
 class MonitoredService(Base):

@@ -13,7 +13,13 @@ from sentinel.core.db import storable, utc_now
 from sentinel.core.errors import ConflictError, NotFoundError
 from sentinel.evidence.items import EvidenceItem
 from sentinel.incidents.models import EventType, Incident
-from sentinel.incidents.service import change_status, commit_change, get_incident, record_event
+from sentinel.incidents.service import (
+    change_status,
+    commit_change,
+    get_incident,
+    lock_incident,
+    record_event,
+)
 from sentinel.incidents.state_machine import SYSTEM, Caller, IncidentStatus
 from sentinel.investigations.diagnosis import Answer, Attempt, Outcome
 from sentinel.investigations.models import (
@@ -26,6 +32,8 @@ from sentinel.investigations.models import (
     ModelCall,
     Stance,
 )
+from sentinel.remediation.catalogue import REPAIRS
+from sentinel.remediation.service import suggest
 
 TIME_LIMIT = timedelta(minutes=3)
 # A working worker stops itself before then, so that it can still save why.
@@ -133,8 +141,11 @@ def record_attempt(session: Session, job: Job, attempt: Attempt) -> None:
 
 
 def complete(session: Session, job: Job, answer: Answer, outcome: Outcome) -> bool:
-    """Save the causes and the outcome together. Return False if it was too late."""
-    incident = _lock_incident(session, job)
+    """Save the causes, the outcome and what happens next. Return False if it was too late.
+
+    A repair is looked up from the cause. The model is not asked for one.
+    """
+    incident = lock_incident(session, job.incident_id)
     investigation = _lock_running(session, job.investigation_id)
     if investigation is None:
         return False
@@ -157,8 +168,13 @@ def complete(session: Session, job: Job, answer: Answer, outcome: Outcome) -> bo
     ]
     investigation.outcome = outcome
     _finish(session, investigation, InvestigationStatus.COMPLETED)
+    repair = REPAIRS.get(answer.causes[0].cause)
     if outcome is not Outcome.SUPPORTED:
         _escalate(session, incident, _NEEDS_A_PERSON[outcome])
+    elif repair is None:
+        _escalate(session, incident, "There is no permitted repair for this cause.")
+    elif incident.status is IncidentStatus.INVESTIGATING:
+        suggest(session, incident, investigation.id, repair, utc_now())
     session.commit()
     return True
 
@@ -169,7 +185,7 @@ def fail(session: Session, job: Job, reason: EndReason, detail: str) -> bool:
     The incident stays as it is, so that a person can try again. If the model was asked and had no
     good answer, trying again is unlikely to help, so the incident goes to a person.
     """
-    incident = _lock_incident(session, job)
+    incident = lock_incident(session, job.incident_id)
     investigation = _lock_running(session, job.investigation_id)
     if investigation is None:
         return False
@@ -195,12 +211,6 @@ def fail_interrupted(session: Session, now: datetime) -> int:
         _finish(session, investigation, InvestigationStatus.FAILED, EndReason.INTERRUPTED, detail)
     session.commit()
     return len(abandoned)
-
-
-def _lock_incident(session: Session, job: Job) -> Incident:
-    """Always before the investigation, as when one is started, so that neither waits forever."""
-    lock = {"key_share": True, "of": Incident}
-    return session.get_one(Incident, job.incident_id, with_for_update=lock)
 
 
 def _escalate(session: Session, incident: Incident, note: str) -> None:
