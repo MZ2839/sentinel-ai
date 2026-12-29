@@ -4,9 +4,9 @@ A guided tour of how Sentinel AI will repair things without being trusted to. Al
 
 ## What it does
 
-`ops-control` is a small service inside the simulated company. It offers one repair, `resume_worker`, which removes the flag that pauses the notification worker. Sentinel will call it in step 5, after a person approves.
+`ops-control` is a small service inside the simulated company. It offers one repair, `resume_worker`, which removes the flag that pauses the notification worker. Sentinel calls it after a person approves, as described in [step 5](phase-3-repairs.md).
 
-Nothing in Sentinel calls it yet. For now, only the live tests do.
+This guide tries it by hand, without Sentinel.
 
 ## Try it
 
@@ -47,7 +47,7 @@ Now start `kp-q2` and ask for the same repair. It succeeds, and nothing gets bet
 
 **3. Repeating an action is safe.** Deleting a flag that is already gone changes nothing, and the reply says `"changed": false`. This is called idempotency. It matters because networks fail after the work is done but before the reply arrives, and then nobody knows whether to try again.
 
-**4. "Done" is not "fixed".** The repair for `kp-q1` also succeeds during `kp-q2`, and helps nobody. That is why step 5 will measure the queue afterwards and never trust this reply.
+**4. "Done" is not "fixed".** The repair for `kp-q1` also succeeds during `kp-q2`, and helps nobody. That is why [step 5](phase-3-repairs.md) measures the queue afterwards and never trusts this reply.
 
 ## How it can fail
 

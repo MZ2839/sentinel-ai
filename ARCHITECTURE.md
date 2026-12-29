@@ -1,6 +1,6 @@
 # Sentinel AI: Architecture
 
-**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login, `ops-control`, evidence from metrics, logs and runbooks, the worker that stores it, and the diagnosis (Phase 3, steps 1 to 4) are built. [PROGRESS.md](PROGRESS.md) has the current state.
+**Status:** Accepted. The incident API (Phase 1), the demo company (Phase 2), and login, `ops-control`, evidence from metrics, logs and runbooks, the worker that stores it, the diagnosis, and approved repairs with measured results (Phase 3, steps 1 to 5) are built. [PROGRESS.md](PROGRESS.md) has the current state.
 **Last updated:** 28 December 2026
 **Companion document:** [PROJECT_PLAN.md](PROJECT_PLAN.md) covers scope, schedule and costs.
 
@@ -68,9 +68,9 @@ The demo company is a fictional parcel service, "Kookaburra Parcels". Customers 
 
 **Not built yet.** `parcels-web` waits until a fault needs it, and until then `traffic` calls the API directly.
 
-**Keeping the answer hidden.** Sentinel's worker joins `kookaburra-telemetry`, which holds Prometheus and Loki. In step 5 it will also join `kookaburra-control`, which holds only `ops-control`. It joins no others, and the API joins neither. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`. The simulation lab in Phase 6 will need a new, authenticated route to it.
+**Keeping the answer hidden.** Sentinel's worker joins `kookaburra-telemetry`, which holds Prometheus and Loki. It also joins `kookaburra-control`, which holds only `ops-control`. It joins no others, and the API joins neither. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`. The simulation lab in Phase 6 will need a new, authenticated route to it.
 
-**Carrying out repairs.** `ops-control` has one route for each action, and so far only `resume_worker`. It needs a secret token, and its Redis user can only delete the pause flag. A fault in its code therefore cannot pause the worker, read a message or empty the queue. It reports what it did and never that a problem is solved.
+**Carrying out repairs.** `ops-control` has one route for each action, and so far only `resume_worker`. It needs a secret token, and its Redis user can only delete the pause flag. A fault in its code therefore cannot pause the worker, read a message or empty the queue. It reports what it did and never that a problem is solved. Only Sentinel's worker has the token. The API has neither the token nor a route to the service.
 
 **Collecting logs.** Services write JSON logs to a shared volume, which Alloy mounts read-only. Reading container output directly would need the Docker socket.
 
@@ -107,7 +107,7 @@ sequenceDiagram
     W->>DB: Record verification and report
 ```
 
-**Built so far** is the shortest path through this diagram: collect everything in the catalogue, save it, ask the model once, check the answer. The model does not classify, plan or ask for more evidence yet, so LangGraph is not used. It arrives if a second round of evidence proves worthwhile.
+**Built so far** is the shortest path through this diagram: collect everything in the catalogue, save it, ask the model once, check the answer. If there is a permitted repair for the cause, it waits for approval. The written report at the end of the diagram is not built. The model does not classify, plan or ask for more evidence yet, so LangGraph is not used. It arrives if a second round of evidence proves worthwhile.
 
 **Limits.** These starting values will be tuned from measurements. Reaching any of them ends the investigation as inconclusive and escalates it.
 
@@ -141,7 +141,7 @@ The brief lists nine possible agents. None needs to be an autonomous agent.
 | Metrics analysis | Query, compare with a baseline period, flag deviations | No |
 | Knowledge retrieval | Search service | Embeddings only |
 | Root cause analysis | Structured call that ranks causes from a fixed list with citations | Yes, the central step |
-| Remediation planning | Selects from the permitted actions, then validated | Yes |
+| Remediation planning | A fixed table from cause to action. The model was to choose, but it has already chosen the cause. | No |
 | Verification | Measured conditions for each action | **Never** |
 | Report | Template filled from stored records, with a short written summary | Summary only |
 
@@ -180,15 +180,18 @@ Transitions are defined in one table in code and enforced by the incident servic
 
 An action moves through four separate records: **recommended, approved, executed, verified**. None implies the next.
 
-1. The model picks an action key and parameters. The backend validates both against the catalogue.
-2. The backend stores the request with an expiry time and a SHA-256 hash of the incident, action, target, parameters and expiry.
-3. The approver sees exactly those values. The approval records the hash.
-4. Before executing, the worker recalculates the hash and checks the approval, expiry, role and that it has not already run.
-5. Verification reads Prometheus directly. It does not trust the action's own success message.
+1. The backend looks up the action for the cause. The model never names one.
+2. The backend stores the request with an expiry time, 15 minutes later. A SHA-256 hash of the request, incident, action, target, parameters and expiry is calculated each time it is read.
+3. The approver sees exactly those values and sends the hash back. The approval records it.
+4. Before executing, the worker recalculates the hash and checks the approval, expiry, the approver's role, the catalogue and the incident's status. A request can have only one execution.
+5. Verification reads Prometheus directly. It does not trust the action's own success message. It starts 30 seconds after the repair, needs four good readings in a row, and gives up after four minutes.
+6. A repair that changed nothing is not verified, because it cannot be the reason for an improvement. The incident is escalated.
+
+An execution ends as `done`, `failed` (certainly not carried out), `unknown` (nobody can tell) or `refused` (the approval no longer held). Only `done` is verified, and none is repeated automatically. One person may start an investigation and also approve its repair. A rule that requires two people is left as an exercise.
 
 | Permitted action | Verified by |
 |---|---|
-| `resume_worker` | Queue depth falling across several readings and jobs completing |
+| `resume_worker` | Queue length falling or short in four readings in a row, and emails sent in each |
 | `restart_service` | Healthy status and no further restarts |
 | `quarantine_message` | Worker stays up and the queue drains |
 | `restore_config` | Error rate back under its threshold |
@@ -394,11 +397,11 @@ erDiagram
     }
     REMEDIATION_REQUESTS {
         uuid id PK
+        uuid incident_id FK
         uuid investigation_id FK
-        text action_key
+        text action
         text target
         jsonb parameters
-        text request_hash
         text status
         timestamptz expires_at
     }
@@ -407,15 +410,18 @@ erDiagram
         uuid request_id FK
         uuid decided_by FK
         text decision
-        text approved_hash
+        text request_hash
+        text note
         timestamptz decided_at
     }
     REMEDIATION_EXECUTIONS {
         uuid id PK
         uuid request_id FK
         text status
-        jsonb result
+        boolean changed
+        text detail
         timestamptz started_at
+        timestamptz finished_at
     }
     VERIFICATIONS {
         uuid id PK
@@ -455,7 +461,7 @@ erDiagram
 
 **Not built yet.** `investigation_steps` and `tool_calls` wait until the model can ask for more evidence. Until then `evidence` and `model_calls` belong directly to their investigation. `hypotheses`, `hypothesis_evidence` and `model_calls` are append-only, like `evidence`.
 
-**The job queue** is the `investigations` table. The worker claims the oldest queued row with `FOR UPDATE SKIP LOCKED`. An investigation that has been running for more than three minutes is ended as interrupted.
+**The job queues** are the `investigations` and `remediation_executions` tables. The worker claims the oldest queued row with `FOR UPDATE SKIP LOCKED`, and takes repairs first because approvals expire. An investigation that has been running for more than three minutes is ended as interrupted. A repair that started more than a minute ago without a result is ended as unknown.
 
 **Keys.** Primary keys are UUIDs, which are safe to expose in URLs. The two append-only logs use increasing integers because order matters. Unique foreign keys on `approvals.request_id` and `remediation_executions.request_id` make the database itself refuse a second decision or a second execution.
 
@@ -473,6 +479,8 @@ erDiagram
 | `investigations (status, created_at)` | Claiming the next one |
 | `evidence (investigation_id, number)`, unique | Loading a diagnosis, and labels such as `E7` |
 | `remediation_requests (status, expires_at)` | Pending approvals and expiry |
+| `remediation_requests (incident_id)`, unique where pending | One question at a time for each incident |
+| `remediation_executions (status, created_at)` | Claiming the next one |
 | `knowledge_documents (slug, version)`, unique | Document versions |
 | `knowledge_documents (slug)`, unique where current | One current version of each runbook |
 | `document_chunks` GIN on `search_text`, HNSW on `embedding` | Hybrid search. HNSW can wait until the collection is large enough to need it. The `embedding` column arrives in Phase 4. |

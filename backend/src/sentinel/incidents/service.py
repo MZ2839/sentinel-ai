@@ -52,6 +52,15 @@ def get_incident(session: Session, incident_id: UUID) -> Incident:
     return incident
 
 
+def lock_incident(session: Session, incident_id: UUID) -> Incident:
+    """Make other changes to this incident wait, and read it as it is now.
+
+    Lock it before anything that belongs to it. If everyone does, nobody waits forever.
+    """
+    lock = {"key_share": True, "of": Incident}
+    return session.get_one(Incident, incident_id, with_for_update=lock)
+
+
 def list_incidents(session: Session, query: IncidentQuery) -> tuple[Sequence[Incident], int]:
     """Return one page of matching incidents and the total number of matches."""
     statement = select(Incident)

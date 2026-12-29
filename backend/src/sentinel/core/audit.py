@@ -1,7 +1,7 @@
 """The audit log: security-relevant activity across the whole system.
 
 `incident_events` tells the story of one incident. This records who signed in, who was refused,
-and later who approved what. A database trigger blocks changes and deletion.
+and who approved what. A database trigger blocks changes and deletion.
 """
 
 from datetime import datetime
@@ -21,6 +21,10 @@ class AuditAction(StrEnum):
     LOGIN_SUCCEEDED = "login_succeeded"
     LOGIN_FAILED = "login_failed"
     LOGGED_OUT = "logged_out"
+    REPAIR_APPROVED = "repair_approved"
+    REPAIR_REJECTED = "repair_rejected"
+    REPAIR_STARTED = "repair_started"
+    REPAIR_REFUSED = "repair_refused"
 
 
 class AuditEntry(Base):

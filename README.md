@@ -15,18 +15,16 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Incident API with enforced state transitions and an append-only timeline | Working |
 | Login with three roles, and an append-only audit log | Working |
 | Simulated company with metrics, logs and three reversible faults | Working |
-| Operations service that can carry out one repair and nothing else | Working, not connected to Sentinel yet |
+| Operations service that can carry out one repair and nothing else | Working |
 | Evidence from metrics and logs, compared with what was usual | Working |
 | Runbook search, using the report and whatever the metrics and logs show to be unusual | Working |
 | Investigations that run in the background and keep numbered evidence that cannot be changed | Working |
 | AI diagnosis by a local model, with citations that are checked and weak answers given to a person | Working. **Not yet reliable**: see [the results](#results-so-far). |
-| Approval and verified fixes | Next |
-| Evaluation against baselines, with confidence intervals | Planned |
+| Repairs that need a person's approval and are judged by measurements | Working for one repair, resuming a paused worker |
+| Evaluation against baselines, with confidence intervals | Next |
 | Web interface | Planned |
 
 ## How it works
-
-Solid lines are built. Dotted lines are planned.
 
 ```mermaid
 flowchart LR
@@ -54,7 +52,8 @@ flowchart LR
     investigator --> loki
     investigator -->|diagnosis with citations| db
     investigator --> model[Local AI model]
-    api -.->|approved actions only| worker
+    investigator -->|approved repairs only| ops[Repair service]
+    ops --> queue
 ```
 
 ### One symptom, three causes
@@ -83,11 +82,15 @@ In each fault customers see late emails and the queue grows. The investigator ha
 | The job queue is a PostgreSQL table, so an incident and its investigation are saved together or not at all | [service.py](backend/src/sentinel/investigations/service.py) |
 | The repair service's database user can only delete one flag, so a bug in it cannot cause a fault | [ops_control.py](demo/src/kookaburra/ops_control.py) |
 | The model picks a cause from a list and cites evidence. Ordinary code checks the citations and decides whether they are enough. | [diagnosis.py](backend/src/sentinel/investigations/diagnosis.py) |
+| An approval covers one exact request by its hash, and everything is checked again just before the repair | [remediation/service.py](backend/src/sentinel/remediation/service.py) |
+| Only measurements can show that a repair worked, never the model or the repair's own reply | [checks.py](backend/src/sentinel/remediation/checks.py) |
 | No component can use the Docker socket, including log collection | [compose.demo.yaml](compose.demo.yaml) |
 
 ## Results so far
 
-The AI diagnosis works from end to end, but **it is not accurate enough to rely on**. Three simulated faults and a healthy system were tried once each, so these are examples and not an accuracy rate.
+A paused worker can now be handled from the report to a measured recovery. The AI diagnosis is still **not accurate enough to rely on**. These are a few examples and not an accuracy rate.
+
+**Three different faults and a healthy system, once each**
 
 | Trial | Faults diagnosed correctly | Healthy system |
 |---|---|---|
@@ -95,13 +98,24 @@ The AI diagnosis works from end to end, but **it is not accurate enough to rely 
 | Recorded evidence, second version | 2 of 3 | Correctly given no supported cause |
 | Live faults, one after another, second version | 1 of 3 | **Wrongly** given a supported cause |
 
-Every cited piece of evidence existed, yet every wrong diagnosis also passed the checks. Log lines left over from an earlier fault are the likely reason for some of the live errors. [The guide](docs/learning/phase-3-diagnosis.md) has the detail. More cases, some of them kept aside, come before any more tuning.
+**One fault, a paused worker, several times in a row, second version**
+
+| Start | Diagnosed correctly | Repaired and resolved |
+|---|---|---|
+| Another fault had crashed the worker 55 minutes earlier | **0 of 7** | None. All were given to a person. |
+| Clean, after 75 minutes of normal running | 5 of 5 | 5 of 5, confirmed by measurements |
+
+Every cited piece of evidence existed, yet every wrong diagnosis also passed the checks. Traces of an earlier fault are the likely reason for many of the errors. More cases, some of them kept aside, come before any more tuning.
+
+A wrong diagnosis must not end as a success, so that was tried too, with a script in place of the AI. A wrong repair that a person approved, and a repair that did not help, both went to a person and were not marked as resolved.
+
+The guides to [the diagnosis](docs/learning/phase-3-diagnosis.md) and [the repairs](docs/learning/phase-3-repairs.md) have the detail.
 
 ## Tests
 
 | Suite | Tests | Runs in CI |
 |---|---|---|
-| Platform, unit and PostgreSQL integration | 365 | Yes |
+| Platform, unit and PostgreSQL integration | 453 | Yes |
 | Simulated company, unit | 37 | Yes |
 | Live faults and the first repair, in the running stack | 7 | No, they take about 4 minutes and run locally |
 
@@ -137,11 +151,13 @@ The API only accepts connections from your own computer.
 Investigations need two more things:
 
 - **A local AI model.** Install [Ollama](https://ollama.com) and run `ollama pull ministral-3:14b` (9.1 GB). It needs about 12 GB of memory on the graphics card. To use another model, set `SENTINEL_LLM_MODEL` in `.env`. Without a model, evidence is still collected and kept.
-- **The worker**, which reads the simulated company's metrics and logs. Start that company first, as described below, then:
+- **The worker**, which reads the simulated company's metrics and logs and carries out approved repairs. Start that company first, as described below, then:
 
 ```bash
 docker compose --profile investigate up --build --detach --wait
 ```
+
+To approve a repair, sign in with an account that has the `approver` role. [The guide](docs/learning/phase-3-repairs.md) goes through it step by step.
 
 Stop everything with `docker compose --profile investigate down`. Adding `--volumes` also erases the data.
 
@@ -196,4 +212,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-3-runbooks.md](docs/learning/phase-3-runbooks.md): guided tour of runbooks and search
 - [docs/learning/phase-3-investigations.md](docs/learning/phase-3-investigations.md): guided tour of the worker and stored evidence
 - [docs/learning/phase-3-diagnosis.md](docs/learning/phase-3-diagnosis.md): guided tour of the AI diagnosis and its checks
+- [docs/learning/phase-3-repairs.md](docs/learning/phase-3-repairs.md): guided tour of approval, repair and measurement
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief

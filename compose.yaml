@@ -57,7 +57,8 @@ services:
       start_period: 5s
     restart: unless-stopped
 
-  # Carries out investigations. It joins the simulated company's telemetry network, which exists
+  # Carries out investigations and approved repairs. It joins two of the simulated company's
+  # networks: one to read telemetry, and one that holds only the repair service. They exist
   # only once that company has been started, so this has to be asked for:
   # docker compose --profile investigate up --detach --wait
   worker:
@@ -72,11 +73,14 @@ services:
       # graphics card.
       SENTINEL_OLLAMA_URL: ${SENTINEL_OLLAMA_URL:-http://host.docker.internal:11434}
       SENTINEL_LLM_MODEL: ${SENTINEL_LLM_MODEL:-ministral-3:14b}
+      # Only this container gets the token, so the API cannot carry out a repair.
+      SENTINEL_OPS_URL: http://ops-control:8200
+      SENTINEL_OPS_TOKEN: ${DEMO_OPS_TOKEN:-}
     # Docker Desktop knows this name already. Docker on Linux does not.
     extra_hosts: ["host.docker.internal:host-gateway"]
     # Time to finish an answer that the model has started. The default is ten seconds.
     stop_grace_period: 30s
-    networks: [default, telemetry]
+    networks: [default, telemetry, control]
     depends_on:
       migrate: { condition: service_completed_successfully }
       runbooks: { condition: service_completed_successfully, required: false }
@@ -85,6 +89,9 @@ services:
 networks:
   telemetry:
     name: kookaburra-telemetry
+    external: true
+  control:
+    name: kookaburra-control
     external: true
 
 volumes:
