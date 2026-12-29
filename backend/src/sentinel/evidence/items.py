@@ -52,5 +52,13 @@ def clock(at: datetime) -> str:
     return at.strftime("%H:%M:%S")
 
 
+def ago(at: datetime, now: datetime) -> str:
+    """How long ago something was. A model compares two clock times less reliably than a person."""
+    seconds = round((now - at) / timedelta(seconds=1))
+    if seconds >= 120:
+        return f"{round(seconds / 60)} minutes ago"
+    return "1 second ago" if seconds == 1 else f"{seconds} seconds ago"
+
+
 def describe(period: Period) -> str:
     return f"{clock(period.start)} to {clock(period.end)}"

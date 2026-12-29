@@ -12,6 +12,7 @@ from sentinel.evidence.items import (
     EvidenceItem,
     EvidenceKind,
     Window,
+    ago,
     clock,
     describe,
 )
@@ -107,8 +108,14 @@ def _describe(
     # A line that has stopped can still be the one that matters, such as "paused" 12 minutes ago.
     period = window.recent if kind.recent else window.earlier
     lines = source.newest_lines(service, kind.level, kind.event, period, LINES_READ)
-    if lines and len(lines) == (kind.recent or kind.earlier):
-        content.append(f"First at {clock(lines[0].at)} UTC.")
+    if lines:
+        newest = f"{clock(lines[-1].at)} UTC, {ago(lines[-1].at, window.recent.end)}."
+        if len(lines) < (kind.recent or kind.earlier or 0):
+            content.append(f"Newest at {newest}")
+        elif len(lines) == 1:
+            content.append(f"Once, at {newest}")
+        else:
+            content.append(f"First at {clock(lines[0].at)} UTC. Newest at {newest}")
     content += _details(lines)
     reference = f"Loki: {log_query(service, kind.level, kind.event)} ({describe(period)} UTC)"
     return EvidenceItem(EvidenceKind.LOG, reference, storable("\n".join(content)), kind.unusual)

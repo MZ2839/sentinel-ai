@@ -49,6 +49,21 @@ def test_it_says_when_the_change_began(recent: list[float], readings_ago: int) -
     assert summary.changed_at == END - STEP * readings_ago
 
 
+@pytest.mark.parametrize(
+    ("recent", "back"),
+    [
+        ([2.0] * 10 + [0.0] * 10, None),
+        ([2.0] * 10 + [0.0] * 9 + [2.0], None),  # one reading may be chance
+        ([2.0] * 10 + [0.0] * 8 + [2.0] * 2, 1),
+        ([2.0] * 10 + [0.0] * 6 + [2.0] * 2 + [0.0] * 2, None),  # it came back
+    ],
+)
+def test_it_says_when_a_metric_is_recovering(recent: list[float], back: int | None) -> None:
+    summary = summarise(readings(*recent), EARLIER, END, 0.5)
+    assert summary.verdict is Verdict.LOWER  # not over until it has been usual for a minute
+    assert summary.back_since == (None if back is None else END - STEP * back)
+
+
 def test_a_metric_that_stops_is_a_finding_and_not_a_zero() -> None:
     before_it_stopped = readings(2.0, 2.0, end=END - timedelta(minutes=2))
     summary = summarise(before_it_stopped, EARLIER, END, 0.5)
