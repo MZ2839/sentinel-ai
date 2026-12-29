@@ -1,9 +1,12 @@
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
+from sentinel.evidence.catalogue import Metric
 from sentinel.evidence.items import Window
-from sentinel.evidence.metrics import Verdict, summarise
+from sentinel.evidence.metrics import Verdict, collect_metric, summarise
+from sentinel.evidence.recording import RecordedSource, Recording
 from sentinel.evidence.sources import Period, Point
 
 END = datetime(2026, 12, 27, 10, 0, tzinfo=UTC)
@@ -62,6 +65,17 @@ def test_it_says_when_a_metric_is_recovering(recent: list[float], back: int | No
     summary = summarise(readings(*recent), EARLIER, END, 0.5)
     assert summary.verdict is Verdict.LOWER  # not over until it has been usual for a minute
     assert summary.back_since == (None if back is None else END - STEP * back)
+
+
+def test_a_recovering_metric_says_so_and_stays_unusual() -> None:
+    path = Path(__file__).parents[3] / "evals/recordings/dev-09.json"
+    recording = Recording.model_validate_json(path.read_text())
+    source, window = RecordedSource(recording), Window.ending(recording.ended_at)
+    queue = collect_metric(source, Metric.QUEUE_LENGTH, window)
+    assert "Back to usual since 07:07:20 UTC, for under a minute." in queue.content
+    assert queue.unusual
+    bookings = collect_metric(source, Metric.BOOKING_RATE, window)
+    assert "Back to usual" not in bookings.content
 
 
 def test_a_metric_that_stops_is_a_finding_and_not_a_zero() -> None:

@@ -28,7 +28,7 @@ Start `kp-q1` as described in the [phase 2 guide](phase-2.md), wait a minute and
 | `src/sentinel/evidence/logs.py` | `rank_kinds`, which decides what is worth reading first |
 | `tests/unit/test_evidence_recordings.py` | What each fault must look like, using real recordings |
 
-## Five ideas worth understanding
+## Six ideas worth understanding
 
 **1. Names, not queries.** The AI will ask for `queue_length` and not write PromQL. A query written by a model is untrusted input, could be slow enough to hurt the monitoring system, and could be subtly wrong in a way that nobody notices. The cost is that it can only look at what we thought of.
 
@@ -44,6 +44,8 @@ The recordings caught a third case. Just after the worker was paused, only one o
 
 **5. Record reality, then replay it.** The tests use real answers from Prometheus and Loki, saved while each fault was active. Invented test data would only prove that the code handles what its author imagined. The expected findings were written down before the recordings were made.
 
+**6. Say what is happening now, and what is over.** This was added on 29 December 2026, after the [first evaluation](phase-8-evaluation.md). Until then, a crash that had ended an hour ago was marked as unusual and came first, while a second pause within the hour was not marked at all. Now an error is unusual only while it still happens, a rare line is unusual whenever it is recent, and everything unusual comes first. Each kind of line also says how long ago the newest one was written, and a metric that is recovering says since when.
+
 ## How it can fail
 
 | Situation | What happens |
@@ -52,6 +54,7 @@ The recordings caught a third case. Just after the worker was paused, only one o
 | The fault began more than about 25 minutes ago | It starts to look usual, because it is now part of the comparison. This is the main weakness of comparing with the recent past, and a test records it. |
 | Emails stopped less than about 90 seconds ago | Email delay still looks usual, because it is measured over the minute before each reading. The email rate and the queue show the problem sooner. |
 | The system started less than about 12 minutes ago | The evidence says that it cannot compare |
+| Something crashed many times and then recovered | Its errors lose their mark, but frequent lines around them, such as `worker_started`, are called stopped. Counts cannot tell a routine that has stopped from a burst that is over. |
 | A service writes lines that are not JSON | They are counted together as having no event name, and shown as plain text |
 | A log line contains instructions for the AI | It is passed on as evidence, because hiding it would be worse. Step 4 has to treat all evidence as data. |
 
@@ -61,7 +64,7 @@ Try each one aloud before opening the answer.
 
 <details><summary>1. How do you fit an hour of logs into a prompt?</summary>
 
-You do not. Most lines are the same few kinds repeated. Count each kind in the log store, compare the counts with an earlier period, and show one or two examples. What is new, what has stopped and what is an error come first. If anything is left out, say so.
+You do not. Most lines are the same few kinds repeated. Count each kind in the log store, compare the counts with an earlier period, and show one or two examples. What is new, what is rare, what has stopped and which errors still happen come first. If anything is left out, say so.
 </details>
 
 <details><summary>2. Why not use machine learning to find anomalies?</summary>
