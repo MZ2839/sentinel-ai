@@ -125,7 +125,7 @@ sequenceDiagram
 
 **Escalation is decided by rules, not by the model's stated confidence**, which is unreliable. The workflow escalates when the leading cause is `unknown`, when it lacks support from at least two independent sources (for example, a metric and a log), or when no permitted action applies.
 
-As built, the leading cause must cite a metric that is unusual now and a log line. This is stricter than two sources, because a log line can be left over from a fault that has been repaired. It is still not enough: in a live test, one metric that was slow to settle and some old log lines were accepted while nothing was broken. Runbooks never count. The outcome `supported` means that this rule was met. **It does not mean that the diagnosis is right**, and [PROGRESS.md](PROGRESS.md) records cases where it was not.
+As built, the leading cause must cite a metric that is unusual now and a log line. This is stricter than two sources, because a log line can be left over from a fault that has been repaired. It is still not enough: in a live test, one metric that was slow to settle and some old log lines were accepted while no fault was active. Runbooks never count. The outcome `supported` means that this rule was met. **It does not mean that the diagnosis is right**, and [PROGRESS.md](PROGRESS.md) records cases where it was not.
 
 **Citation checking is ordinary code.** Each cited label must exist in this investigation, including any that an explanation mentions. The model is not asked for quotations, because each piece of evidence is only a few lines long. A refused answer is explained to the model, which may try twice more. This catches invented evidence. It does not catch real evidence that is misinterpreted, which evaluation has to measure.
 

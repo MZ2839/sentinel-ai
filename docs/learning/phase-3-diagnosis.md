@@ -69,7 +69,7 @@ Each result is one run, so these are examples and not an accuracy rate. The live
 - **Every wrong answer about a fault was `supported`.** The rules did not catch any of them.
 - **The right cause was in the list each time**, but second or third.
 - **Leftovers probably mislead the model.** Live, `kp-q3` was blamed on a pause that had ended four minutes before it began, and the answer cites those log lines. It was right on the recording, which had no leftovers. The log lines carry their times, but they were also labelled "This kind of line is new", and nothing said that the trouble was over. This explanation fits but has not been tested separately.
-- **A healthy system was given a cause.** The delay metric was still unusual while it settled, and old log lines did the rest.
+- **A system with no active fault was given a cause.** The delay metric was still unusual while it settled, and old log lines did the rest. Correction, 29 December 2026: "nothing broken" was not quite true. Resetting the traffic surge had deleted about 1,000 waiting emails 90 seconds earlier, so `messages_lost` would have been a fair answer. `worker_stopped` was still wrong.
 - **The runbook with bad advice** was shown every time and changed no leading cause in the first trial, which ran with and without it.
 
 Nothing was adjusted after the live tests. Changing the instructions until these four cases pass would only show that they fit these four cases.

@@ -98,6 +98,8 @@ A paused worker can now be handled from the report to a measured recovery. The A
 | Recorded evidence, second version | 2 of 3 | Correctly given no supported cause |
 | Live faults, one after another, second version | 1 of 3 | **Wrongly** given a supported cause |
 
+In the live trial no fault was active, but the system was not quite healthy. Resetting the last fault had just deleted about 1,000 waiting emails. The answer was wrong either way.
+
 **One fault, a paused worker, several times in a row, second version**
 
 | Start | Diagnosed correctly | Repaired and resolved |
