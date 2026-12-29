@@ -27,8 +27,8 @@ def describe(about: Mapping[str, Any], runs: Sequence[Run], labels: Mapping[str,
     lines += [
         "",
         "| Configuration | Right | 95% interval | Faults | Nothing wrong |"
-        " Wrong but supported | No answer | Repeats differ | Median seconds |",
-        "|---|---|---|---|---|---|---|---|---|",
+        " Single answers | Wrong but supported | No answer | Repeats differ | Median seconds |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, found in by_configuration.items():
         total = score(right[name], set(cases))
@@ -39,6 +39,7 @@ def describe(about: Mapping[str, Any], runs: Sequence[Run], labels: Mapping[str,
             f"{low:.0%} to {high:.0%}",
             score(right[name], faults) if faults else "none",
             score(right[name], healthy) if healthy else "none",
+            f"{sum(run.right for run in found)} of {len(found)}",
             _count(found, lambda run: run.harmful),
             _count(found, lambda run: run.cause is None),
             sum(len({run.cause for run in found if run.case == case}) > 1 for case in cases),

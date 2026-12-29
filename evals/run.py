@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from os import environ
 from pathlib import Path
+from random import Random
 from typing import NamedTuple
 
 import httpx2
@@ -157,14 +158,19 @@ def run_all(
     model: ModelProvider | None,
     show: Callable[[Run], None],
 ) -> list[Run]:
+    """Ask everything once in each repeat, in a new order each time.
+
+    An answer can depend on what the model was asked just before. In a fixed order every repeat
+    was the same, which hid that. The orders themselves are the same in every evaluation.
+    """
     runs: list[Run] = []
     for repeat in range(1, repeats + 1):
-        for material in materials:
-            for configuration in configurations:
-                label = labels[material.case.id]
-                run = answer_case(configuration, material, label, repeat, model)
-                show(run)
-                runs.append(run)
+        questions = [(m, configuration) for m in materials for configuration in configurations]
+        Random(repeat).shuffle(questions)  # noqa: S311, because nothing here is a secret
+        for material, configuration in questions:
+            run = answer_case(configuration, material, labels[material.case.id], repeat, model)
+            show(run)
+            runs.append(run)
     return runs
 
 

@@ -103,8 +103,8 @@ def test_only_the_full_configuration_sees_runbooks() -> None:
     runbook = EvidenceItem(EvidenceKind.RUNBOOK, "Runbook: pausing", "How to end a pause.")
     material = gather(DEVELOPMENT[0], None)._replace(runbooks=[runbook])
     model = ScriptedModel(answer(), answer())
-    order = [Configuration.NO_RUNBOOKS, Configuration.FULL]
-    run_all(order, [material], LABELS, 1, model, lambda _: None)
+    for configuration in (Configuration.NO_RUNBOOKS, Configuration.FULL):
+        run_all([configuration], [material], LABELS, 1, model, lambda _: None)
     assert [runbook.content in prompt for prompt in model.prompts] == [False, True]
 
 
@@ -213,6 +213,16 @@ def test_the_rules_say_nothing_when_no_emails_are_waiting() -> None:
 # --- Running ---
 
 
+def test_every_repeat_asks_everything_once_and_in_its_own_order() -> None:
+    materials = [gather(case, None) for case in DEVELOPMENT]
+    runs = run_all([Configuration.RULES], materials, LABELS, 3, None, lambda _: None)
+    orders = [[run.case for run in runs if run.repeat == repeat] for repeat in (1, 2, 3)]
+    assert all(sorted(order) == [case.id for case in DEVELOPMENT] for order in orders)
+    assert len({tuple(order) for order in orders}) == 3
+    again = run_all([Configuration.RULES], materials, LABELS, 3, None, lambda _: None)
+    assert [run.case for run in again] == [run.case for run in runs]
+
+
 def test_an_answer_that_is_never_accepted_is_recorded_as_no_answer() -> None:
     model = ScriptedModel(*[answer(supports=["E999"])] * 3)
     [found] = run_all(
@@ -235,7 +245,7 @@ def test_the_report_shows_mistakes_and_missing_evidence() -> None:
     runs = [run("dev-02", True), run("dev-05", False)]
     runs[1].misses = 2
     text = describe({"split": "development", "note": "Simulated."}, runs, LABELS)
-    assert "| full | 1 of 2 | 9% to 91% | 1 of 2 | none | 1 | 0 | 0 |" in text
+    assert "| full | 1 of 2 | 9% to 91% | 1 of 2 | none | 1 of 2 | 1 | 0 | 0 |" in text
     assert "| dev-05 | malformed_message | **worker_paused, supported** |" in text
     assert "asked for 2 times" in text
 
