@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 29 December 2026
-**Current phase:** Phase 3, the first complete investigation. Steps 1 to 4 are merged. Step 5, approval and repair, is built and tested on the branch `approved-repairs`. A paused worker is now handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
+**Current phase:** Phase 8a, evaluation. Twenty cases with answers are on the branch `evaluation`, and the ten development cases are recorded. Nothing has been scored yet. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -44,9 +44,30 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 3b. Runbooks, and search over them | Merged. See [the guide](docs/learning/phase-3-runbooks.md). |
 | 3c. Evidence stored with each investigation | Merged. Tested in real containers with a healthy system and with all three faults live. See [the guide](docs/learning/phase-3-investigations.md). |
 | 4. AI diagnosis with checked citations | Merged. **Not reliable**: 1 of 3 different live faults, and misled by traces of an earlier fault. See [the guide](docs/learning/phase-3-diagnosis.md). |
-| 5. Approval, action and measured verification | Implemented, and tested live. Not merged. See [the guide](docs/learning/phase-3-repairs.md). |
+| 5. Approval, action and measured verification | Merged. Tested live. See [the guide](docs/learning/phase-3-repairs.md). |
+
+## Phase 8a acceptance criteria
+
+| Criterion | State |
+|---|---|
+| One command runs all cases from recorded evidence and writes a results file with the configuration used | Not built |
+| A no-retrieval baseline and a rules-only baseline have been run | Not built |
+
+| Step | State |
+|---|---|
+| 1. Twenty cases, half of them kept aside | Written. See [evals/README.md](evals/README.md). |
+| 2. The right answer for each case | Written by Claude at the developer's request, before any scoring. Not reviewed by the developer. |
+| 3. Recordings | Development: done. Held out: not made. They need 6 hours 51 minutes, unattended. |
+| 4. Runner, scorer and baselines | Not built |
 
 ## Test results
+
+29 December 2026, preparing the evaluation cases:
+
+- **Evidence can be read back later.** The four investigations of 28 December were collected again a day later. Every metric and every "unusual" mark was the same as the evidence stored at the time. Only the newest log lines differed, because the last two or three seconds had not reached Loki yet. The development cases can therefore use faults that have already happened.
+- **Eight development cases were saved** with `evals/record.py`. Each replays exactly as it was read, with nothing missing. No fault name appears in the evidence, and no value from `.env` appears in the files.
+- **Correction: the live case called "nothing broken" was not quite healthy.** The reset that ended the traffic surge deleted about 1,000 waiting emails, 90 seconds before the investigation. The queue went from 974 to 0 within ten seconds. `messages_lost` would have been a fair answer. The model said `worker_stopped`, so it was still wrong. That case is not used in the evaluation.
+- The case list was checked by a script that is not kept: 20 cases, 10 in each half, every case that is not recorded yet is made exactly once, and no report names a fault. The times agree with the fault injector's own log.
 
 29 December 2026, live trials of approval and repair:
 
@@ -174,9 +195,10 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
-2. Review and merge the pull request for `approved-repairs`.
-3. Build the evaluation cases next, some of them kept aside. They should include faults that follow each other closely and a system that has just recovered. The diagnosis is not tuned before then. The first thing to correct is how evidence marks an old crash as unusual and a new pause as not unusual.
-4. Build the written incident report, which completes the MVP. Everything that it needs is already stored.
+2. **Developer:** review the labels in [evals/answers.toml](evals/answers.toml) before the held-out cases are scored, starting with the three that [evals/README.md](evals/README.md) calls open to argument.
+3. Build the runner, the scorer and the two baselines. Record the held-out cases on a night when the computer can stay awake.
+4. Only then change the diagnosis. The first thing to correct is how evidence marks an old crash as unusual and a new pause as not unusual.
+5. Build the written incident report, which completes the MVP. Everything that it needs is already stored.
 
 ## Decisions
 
@@ -218,6 +240,11 @@ Changed during Phase 3:
 - An execution can also end as `refused` or `unknown`, and a repair that changed nothing is not verified.
 - The written incident report is not built. The records it needs are all stored.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
+
+Changed during Phase 8a:
+
+- Development cases come mostly from faults that have already happened, read back from Prometheus and Loki. Held-out cases are all new.
+- The held-out set has one situation that development does not, `held-10`, in which waiting emails are deleted. It needs no new fault, because a reset really does delete them.
 
 ## Not yet verified
 
