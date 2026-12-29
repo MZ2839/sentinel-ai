@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 29 December 2026
-**Current phase:** Phase 8a, evaluation. Twenty cases with answers are on the branch `evaluation`, and the ten development cases are recorded. Nothing has been scored yet. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
+**Current phase:** Phase 8a, evaluation. The runner, the scorer and two baselines are built on the branch `evaluation`. On the ten development cases, simple rules got 10 right and the full version 5. The held-out cases are not recorded. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -50,17 +50,27 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 
 | Criterion | State |
 |---|---|
-| One command runs all cases from recorded evidence and writes a results file with the configuration used | Not built |
-| A no-retrieval baseline and a rules-only baseline have been run | Not built |
+| One command runs all cases from recorded evidence and writes a results file with the configuration used | **Partly met.** It works for the ten development cases. The ten held-out cases have no recordings yet. |
+| A no-retrieval baseline and a rules-only baseline have been run | Met on the development cases |
 
 | Step | State |
 |---|---|
 | 1. Twenty cases, half of them kept aside | Written. See [evals/README.md](evals/README.md). |
 | 2. The right answer for each case | Written by Claude at the developer's request, before any scoring. Not reviewed by the developer. |
 | 3. Recordings | Development: done. Held out: not made. They need 6 hours 51 minutes, unattended. |
-| 4. Runner, scorer and baselines | Not built |
+| 4. Runner, scorer and baselines | Implemented and tested. Not merged. See [the guide](docs/learning/phase-8-evaluation.md). |
 
 ## Test results
+
+29 December 2026, first scored run, [ten development cases](evals/results/2026-12-29T093448Z-development.md):
+
+- **Rules 10 of 10, model without runbooks 4 of 10, full version 5 of 10.** The prediction, written first, was 9 or 10 for the rules and about 5 for the full version. The rules were written by someone who knew the faults.
+- Of the five cases that the full version got wrong, two blamed a fault that was over (`dev-04`, `dev-08`), two missed the bad message (`dev-05`, `dev-06`), and one gave a cause for a system that had recovered (`dev-09`). All five were `supported`. In the four that were faults, the right cause was second.
+- Two of its five wrong answers, `dev-08` and `dev-09`, were `worker_paused`, so a person would have been asked to approve a repair that changes nothing.
+- The model never answered `unknown` in 60 tries. The two healthy cases that count as right were saved by the rule in `judge`.
+- One mark is arguable. In `dev-09` the model explained the earlier pause correctly, and the label is `none`. It was not changed after the scores were seen.
+- Each case was asked three times. The full version repeated itself exactly. Without runbooks, the first answer always differed in wording from the other two, and once in its cause.
+- 530 platform tests: 375 unit and 155 integration. Ruff and Pyright (strict): no errors. 15 parts of the evaluation code were broken one at a time in a copy. The tests noticed 13, two tests were added for the rules, and then all 15 were noticed.
 
 29 December 2026, preparing the evaluation cases:
 
@@ -195,10 +205,11 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
-2. **Developer:** review the labels in [evals/answers.toml](evals/answers.toml) before the held-out cases are scored, starting with the three that [evals/README.md](evals/README.md) calls open to argument.
-3. Build the runner, the scorer and the two baselines. Record the held-out cases on a night when the computer can stay awake.
-4. Only then change the diagnosis. The first thing to correct is how evidence marks an old crash as unusual and a new pause as not unusual.
-5. Build the written incident report, which completes the MVP. Everything that it needs is already stored.
+2. **Developer:** review the labels in [evals/answers.toml](evals/answers.toml) before the held-out cases are scored, starting with those that [evals/README.md](evals/README.md) calls open to argument.
+3. Record the held-out cases on a night when the computer can stay awake. They are not scored until the diagnosis is final.
+4. Improve the evidence, and measure each change on the development cases. First: an old crash is marked as unusual and a new pause is not, and nothing says whether a fault is still going on.
+5. Decide what the model is for. Rules could answer first, with the model for what they do not know. That can only be judged on faults that the rules were not written for, which arrive with the next three faults.
+6. Build the written incident report, which completes the MVP. Everything that it needs is already stored.
 
 ## Decisions
 
@@ -243,11 +254,14 @@ Changed during Phase 3:
 
 Changed during Phase 8a:
 
+- The baseline in which the model sees only the report is not built. The rules refuse any cause without evidence, so it could never give one.
 - Development cases come mostly from faults that have already happened, read back from Prometheus and Loki. Held-out cases are all new.
 - The held-out set has one situation that development does not, `held-10`, in which waiting emails are deleted. It needs no new fault, because a reset really does delete them.
 
 ## Not yet verified
 
+- Why the first of three repeats differs when there are no runbooks. Something that Ollama keeps between questions is a guess.
+- How much the wording of a report matters. `dev-03` uses new words for a moment close to one that the model got wrong live, and this time it was right.
 - How accurate the diagnosis is. One fault repeated and a few cases tried once cannot show it.
 - Whether leftovers from a repaired fault caused the live errors. The trials of a paused worker suggest it. The other two faults have not been tried live from a clean start.
 - A repair that ends as `failed` or `unknown` has been tested only automatically, and not in the running stack.

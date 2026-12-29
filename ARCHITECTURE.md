@@ -569,13 +569,13 @@ sentinel-ai/
 ├── demo/                        Company services, control, faults
 ├── scenarios/                   Fault definitions and answers
 ├── knowledge/                   Runbooks and articles
-├── evals/                       Cases, recordings, scorers, results
+├── evals/                       Cases, answers, recordings, runner, scorer, results
 ├── frontend/
 ├── docs/                        Decision records and guides
 └── .github/workflows/
 ```
 
-`scenarios/` and the known answers in `evals/` are never copied into the platform's container images. A test confirms that prompts contain no scenario identifiers.
+`scenarios/` and the known answers in `evals/` are never copied into the platform's container images. A test confirms that prompts contain no scenario identifiers. The evaluation runs in a container of its own, with the answers mounted. It uses the platform's image and database, and loads the runbooks in a transaction that is always undone.
 
 ## 13. Decisions
 

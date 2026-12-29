@@ -47,10 +47,11 @@ Run from `backend/`, or from `demo/` for the simulated company. [README.md](READ
 | Task | Command |
 |---|---|
 | Install | `uv sync` |
-| Format, lint, types | `uv run ruff format .`, `uv run ruff check .`, `uv run pyright` |
+| Format, lint, types | `uv run ruff format .`, `uv run ruff check .`, `uv run pyright`. In `backend/`, add `../evals` to both Ruff commands. |
 | Unit tests | `uv run pytest tests/unit` |
 | All tests | `uv run pytest` with `SENTINEL_TEST_DATABASE_URL` set |
 | New migration | `uv run alembic revision --autogenerate -m "description"` |
 | Run the platform (from the root) | `docker compose up --build --detach --wait` |
 | Run the simulated company (from the root) | `docker compose -f compose.demo.yaml up --build --detach --wait` |
+| Score the development cases (from the root, Ollama running) | `evals/run.sh` |
 | Live fault tests (from `demo/`, stack running) | `uv run pytest tests/live` |

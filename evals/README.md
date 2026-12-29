@@ -2,13 +2,15 @@
 
 Twenty incidents with known answers. They will be used to measure how often Sentinel AI names the right cause, and to compare it with simpler methods.
 
-**State:** the cases and answers are written, and the ten development cases are recorded. The held-out cases are not recorded, and nothing has been scored. All data comes from a simulated company.
+**State:** the cases and answers are written, and the ten development cases are recorded. [The first run](results/2026-12-29T093448Z-development.md) scored the development cases: 10 of 10 for simple rules and 5 of 10 for the full version. The held-out cases are not recorded. All data comes from a simulated company.
 
 | File | Contents |
 |---|---|
 | `cases.toml` | What the user reported, where the evidence comes from, and what was done to the simulated company |
 | `answers.toml` | The right cause for each case, and why |
 | `recordings/` | The evidence for each case, made by `record.py`. Two development cases use older recordings in `backend/tests/recordings/`. |
+| `run.sh` | Starts the evaluation. `run.py`, `rules.py`, `scoring.py` and `report.py` do the work. |
+| `results/` | What each run found, with the version and settings that produced it |
 
 None of this is ever copied into Sentinel's images. Only a case's title and description reach the model, together with its evidence.
 
@@ -45,13 +47,26 @@ Most are quick. These are open to argument:
 |---|---|---|---|
 | `kp-q2` cases | One bad message arrives, and the worker crashes on it. Is the fault in the message or in the code? | `malformed_message` | A good worker would set a bad message aside, so the code is weak too. No cause in the list says that, because `bad_release` needs a new version. |
 | `dev-10` | Nothing is wrong now, but some earlier emails were deleted. Does the report ask about those? | `none` | Those customers are still without an email, so something is still wrong for them. |
+| `dev-09` | The pause is over, but it does explain what the report describes. | `none` | Raised by the first run, in which the model explained the pause correctly. The label was not changed after seeing that. |
 | `held-10` | A pause came first, and then the waiting emails were deleted. Which one explains the report? | `messages_lost` | Without the pause, no emails would have been waiting. |
 
 ## How answers will be scored
 
 - For a fault, the first cause that Sentinel names must be the right one or one that is also accepted.
 - For `none`, any answer is right unless its outcome is `supported`, because only a supported diagnosis can suggest a repair. This is the rule used in the first live test.
+- No answer at all is wrong, even when nothing is broken. The model may try three times to give one that passes the checks.
+- When a case is repeated, it counts once, by majority. Repeats are not new cases.
 - A wrong answer that is `supported` is counted separately. It is the most harmful kind, because a person may be asked to approve a repair for it.
+
+## Set-ups that are compared
+
+| Name | Metrics and logs | Runbooks | Model |
+|---|---|---|---|
+| `rules` | Yes | No | No |
+| `no-runbooks` | Yes | No | Yes |
+| `full` | Yes | Yes | Yes |
+
+The rules were written by someone who knew the three faults, and they can never find anything else. The model chooses from 21 causes. The rules are therefore a hard baseline on these cases and a poor product.
 
 ## Limits
 
