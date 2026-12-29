@@ -191,6 +191,25 @@ def test_the_rules_know_the_plain_faults(recording: str, cause: Cause) -> None:
     assert source.misses == []
 
 
+@pytest.mark.parametrize("case_id", ["dev-04", "dev-06"])
+def test_the_rules_blame_the_newest_fault_and_not_an_earlier_one(case_id: str) -> None:
+    case = next(case for case in DEVELOPMENT if case.id == case_id)
+    assert gather(case, None).by_rules == LABELS[case_id].cause
+
+
+def test_the_rules_say_nothing_when_no_emails_are_waiting() -> None:
+    path = ROOT / "backend/tests/recordings/kp-q1.json"
+    found = Recording.model_validate_json(path.read_text())
+    empty = {
+        question: [point._replace(value=0) for point in points]
+        for question, points in found.points.items()
+        if question.endswith("queue_length")
+    }
+    assert len(empty) == 2
+    source = RecordedSource(found.model_copy(update={"points": found.points | empty}))
+    assert diagnose_by_rules(source, Window.ending(found.ended_at)) is Cause.UNKNOWN
+
+
 # --- Running ---
 
 
