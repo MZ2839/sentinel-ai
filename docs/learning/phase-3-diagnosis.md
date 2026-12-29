@@ -8,7 +8,7 @@ The worker already collected evidence and saved it as `E1`, `E2` and so on. Now 
 
 | Outcome | Meaning | What happens to the incident |
 |---|---|---|
-| `supported` | The leading cause cites a metric that is unusual now, and a log line | It stays in Investigating for a person to act on |
+| `supported` | The leading cause cites a metric that is unusual now, and a log line | A repair is suggested if there is one for that cause. See the [next guide](phase-3-repairs.md). Otherwise, escalated to a person. |
 | `unsupported` | It does not | Escalated to a person |
 | `unknown` | The model could not choose | Escalated to a person |
 
@@ -80,7 +80,7 @@ Nothing was adjusted after the live tests. Changing the instructions until these
 |---|---|
 | Ollama is not running, or the model is not installed | Failed with `model_unavailable`. The evidence is kept and a person can try again. |
 | The model gives three bad answers | Failed with `answer_refused`, and the incident is escalated |
-| The model is confidently wrong | Nothing here catches it if it cites the right kinds of evidence. A person has to approve any repair, and step 5 measures whether it worked. |
+| The model is confidently wrong | Nothing here catches it if it cites the right kinds of evidence. A person has to approve any repair, and measurements decide whether it worked. |
 | Another fault was repaired in the last few minutes | Its log lines are still in the evidence and can be taken for the cause |
 | The question is too long for the model | Ollama refuses it, so evidence is never cut off without anyone knowing |
 | A person changes the incident while the model is thinking | Their change is kept, and the diagnosis is still saved |

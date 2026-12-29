@@ -1,7 +1,7 @@
 # Progress
 
-**Last updated:** 28 December 2026
-**Current phase:** Phase 3, the first complete investigation. Steps 1 to 3 are merged. Step 4, the AI diagnosis, is built and tested on the branch `diagnosis`. It runs from end to end but is often wrong.
+**Last updated:** 29 December 2026
+**Current phase:** Phase 3, the first complete investigation. Steps 1 to 4 are merged. Step 5, approval and repair, is built and tested on the branch `approved-repairs`. A paused worker is now handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -26,19 +26,45 @@ The first three faults are the whole queue-backlog family: worker paused, malfor
 
 ## Phase 3 steps
 
-The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT_PLAN.md) section 4. None is met yet.
+The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT_PLAN.md) section 4.
+
+| Condition | State |
+|---|---|
+| 1. Works five times in a row from a clean start with a real local model | **Partly met.** Five of five were diagnosed, repaired and resolved on 29 December 2026. The plan's description also ends with a written report, which is not built. |
+| 2. Every claim in the diagnosis links to stored evidence | Met for each cause: an answer that cites nothing, or something that does not exist, is refused. Nothing checks that the wording of an explanation agrees with what it cites. |
+| 3. Execution without a valid approval is refused by the backend | Tested |
+| 4. Not resolved if the worker is resumed but the queue does not drain | Tested, and seen live |
+| 5. The test suite passes with no model and no API key | Tested |
 
 | Step | State |
 |---|---|
 | 1. Login and roles | Merged. See [the guide](docs/learning/phase-3-login.md). |
-| 2. `ops-control`, which can resume the worker | Merged. Sentinel does not call it yet. See [the guide](docs/learning/phase-3-ops-control.md). |
+| 2. `ops-control`, which can resume the worker | Merged. See [the guide](docs/learning/phase-3-ops-control.md). |
 | 3a. Evidence from metrics and logs | Merged. See [the guide](docs/learning/phase-3-evidence.md). |
 | 3b. Runbooks, and search over them | Merged. See [the guide](docs/learning/phase-3-runbooks.md). |
 | 3c. Evidence stored with each investigation | Merged. Tested in real containers with a healthy system and with all three faults live. See [the guide](docs/learning/phase-3-investigations.md). |
-| 4. AI diagnosis with checked citations | Implemented and tested. **Accuracy is poor**: 1 of 3 live faults. See [the guide](docs/learning/phase-3-diagnosis.md). |
-| 5. Approval, action and measured verification | Planned |
+| 4. AI diagnosis with checked citations | Merged. **Not reliable**: 1 of 3 different live faults, and misled by traces of an earlier fault. See [the guide](docs/learning/phase-3-diagnosis.md). |
+| 5. Approval, action and measured verification | Implemented, and tested live. Not merged. See [the guide](docs/learning/phase-3-repairs.md). |
 
 ## Test results
+
+29 December 2026, live trials of approval and repair:
+
+- **One retry with the real model from a clean start: five of five.** The worker was paused five times in a row, after 75 minutes of normal readings with no fault lines. Each time the model said `worker_paused` in 8 to 14 seconds, an operator's approval was refused, an approver's was accepted, the worker was resumed, and measurements resolved the incident 76 seconds later. All six healthy conditions held without a reset.
+- The prompt, the evidence and the rules were the same as in the failed trial below. The difference was the crash that the failed trial could still see. That it caused the failure is likely, but one trial of each kind does not prove it.
+- Only the first of the five was fully clean. The others could see earlier pauses, which are the same fault and may have helped.
+- **The stand-in for the model, which is not an AI, ran four cases once each, and all ended as expected.** A paused worker was resolved. When the pause ended before the approval, and when a wrong diagnosis was approved, the repair changed nothing and the incident was escalated at once. When the worker was resumed and a bad message then stopped it, the queue grew from 362 to 455 and the incident was escalated after four minutes.
+- No fault was left active, and the simulated company was healthy at the end.
+
+28 December 2026, approval and repair:
+
+- 453 platform tests passed: 300 unit and 153 integration. Ruff and Pyright (strict): no errors.
+- The tests were tested: 15 safety checks were removed one at a time in a copy. 14 removals made a test fail. A test was added for the other one, a repair outside the catalogue that a person approves, and it then noticed too.
+- **First live trial with the real model: failed.** The worker was paused seven times and the model said `worker_stopped` each time, so no repair was suggested. `worker_paused` was second or third in six of the seven answers and missing from one. A traffic surge at the end was diagnosed as `traffic_surge`, but `unsupported`. All eight incidents were escalated and none was wrongly resolved.
+- It was not the clean start that the plan asks for. A malformed message had crashed the worker 55 minutes earlier, and Sentinel looks back 70 minutes. The answers cite those old crashes.
+- The evidence helped to mislead it. The hour-old crash was marked as unusual, with the words "This happened earlier and has not happened since". The new pause line was marked as not unusual, because one pause had also been logged an hour before. `kp-q1` was diagnosed correctly on 28 December when no such traces existed.
+- Nothing was changed after seeing this. Correcting the marks is a change to test against more cases, some of them kept aside.
+- **Live trial of the repair with a stand-in for the model: stopped early, and repeated in full the next day.** The stand-in always answers `worker_paused` and is not an AI. Everything after the diagnosis was real. In the one run that finished, an operator's approval was refused, an approver's was accepted, the worker was resumed, and the incident was resolved by measurements 76 seconds later. All six healthy conditions held without a reset.
 
 28 December 2026, AI diagnosis:
 
@@ -148,8 +174,9 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
-2. Review and merge the pull request for `diagnosis`.
-3. Decide the order of the next two: step 5 (approval, action and measured verification), or the evaluation cases. The diagnosis should not be tuned again before there are more cases, some of them kept aside. They should include faults that follow each other closely and a system that has just recovered.
+2. Review and merge the pull request for `approved-repairs`.
+3. Build the evaluation cases next, some of them kept aside. They should include faults that follow each other closely and a system that has just recovered. The diagnosis is not tuned before then. The first thing to correct is how evidence marks an old crash as unusual and a new pause as not unusual.
+4. Build the written incident report, which completes the MVP. Everything that it needs is already stored.
 
 ## Decisions
 
@@ -185,12 +212,18 @@ Changed during Phase 3:
 - The model is not asked for quotations, because each piece of evidence is short.
 - A supported diagnosis needs an unusual metric and a log line, not any two sources. Runbooks never count.
 - `model_calls` belongs directly to an investigation. The tables for steps and tool calls wait until the model can ask for more evidence.
+- The model does not choose the repair, as agreed with the developer. The architecture had it pick an action and parameters. A fixed table from cause to action does this, because the model has already chosen the cause and each cause has at most one repair.
+- A supported diagnosis without a permitted repair is escalated, as the architecture said. Until step 5 it stayed in Investigating.
+- `remediation_requests` has no hash column. The hash is worked out from the row each time, so it cannot disagree with it. The approval keeps its own copy.
+- An execution can also end as `refused` or `unknown`, and a repair that changed nothing is not verified.
+- The written incident report is not built. The records it needs are all stored.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
 ## Not yet verified
 
-- How accurate the diagnosis is. Four cases with one run each cannot show it.
-- Whether leftovers from a repaired fault caused the live errors. The same faults have not been tried live with an hour between them.
+- How accurate the diagnosis is. One fault repeated and a few cases tried once cannot show it.
+- Whether leftovers from a repaired fault caused the live errors. The trials of a paused worker suggest it. The other two faults have not been tried live from a clean start.
+- A repair that ends as `failed` or `unknown` has been tested only automatically, and not in the running stack.
 - Why `kp-q2` is called `worker_stopped`. The worker writes a log event with that same name, which may be the reason.
 - The live fault tests do not run in CI.
 - How well runbook search works in general. It has been measured on three similar cases, with runbooks and faults by the same author.

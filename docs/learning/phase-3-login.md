@@ -12,7 +12,7 @@ Every request except signing in, signing out and health checks now needs a known
 | Operator | Yes | Yes | |
 | Approver | Yes | Yes | Yes |
 
-Nothing can be approved yet. That arrives in step 5, and it needs this first, because an approval from "someone" is worth nothing.
+The approver role is used by [step 5](phase-3-repairs.md). It needs this first, because an approval from "someone" is worth nothing.
 
 ## Try it
 
