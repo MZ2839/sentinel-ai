@@ -5,7 +5,7 @@ import pytest
 
 from sentinel.evidence.catalogue import Service
 from sentinel.evidence.items import Window
-from sentinel.evidence.logs import MAX_KINDS, collect_logs
+from sentinel.evidence.logs import MAX_KINDS, LineKind, collect_logs
 from sentinel.evidence.sources import EventCount, LogLine, Period, Point
 
 END = datetime(2026, 12, 27, 10, 0, tzinfo=UTC)
@@ -43,11 +43,44 @@ def test_the_most_telling_lines_come_first() -> None:
     recent = {("info", "sent"): 600, ("info", "paused"): 1, ("error", "failed"): 9}
     earlier = {("info", "sent"): 2400, ("info", "resumed"): 1, ("error", "failed"): 1}
     found = contents(FakeLogs(recent, earlier))
-    assert ['"failed"' in found[0], '"resumed"' in found[1], '"paused"' in found[2]] == [True] * 3
+    names = ["failed", "paused", "resumed", "sent"]
+    assert [f'"{name}"' in text for name, text in zip(names, found, strict=True)] == [True] * 4
     assert "9 in 10 minutes. Before that: 1 in 60 minutes." in found[0]
-    assert "has not happened since" in found[1]
-    assert "is new" in found[2]
+    assert "is new" in found[1]
+    assert "has not happened since" in found[2]  # it is over, so it comes after what is new
     assert "also appeared earlier" in found[3]
+
+
+@pytest.mark.parametrize(
+    ("level", "recent", "earlier", "unusual"),
+    [
+        ("info", 1, 0, True),  # new
+        ("info", 1, 1, True),  # a second pause within the hour matters as much as the first
+        ("info", 4, 5, True),
+        ("info", 1, 6, False),  # one was to be expected
+        ("info", 600, 3600, False),
+        ("info", 0, 1, False),  # it happened, and it is over
+        ("info", 0, 2400, True),  # it should be there
+        ("critical", 1, 60, True),
+        ("critical", 0, 11, False),  # a crash an hour ago does not explain a fault now
+        ("error", 0, 60, False),
+        ("info", 1, None, False),  # with no history, nobody can say
+        ("error", 1, None, True),
+    ],
+)
+def test_only_what_may_be_happening_now_is_unusual(
+    level: str, recent: int, earlier: int | None, unusual: bool
+) -> None:
+    assert LineKind(level, "event", recent, earlier).unusual is unusual
+
+
+def test_a_new_pause_comes_before_an_older_crash() -> None:
+    recent = {("info", "sent"): 1100, ("info", "paused"): 1}
+    earlier = {("info", "sent"): 7000, ("info", "paused"): 1, ("critical", "stopped"): 11}
+    items = collect_logs(FakeLogs(recent, earlier), Service.NOTIFIER_WORKER, WINDOW)
+    assert ['"paused"' in items[0].content, '"stopped"' in items[1].content] == [True, True]
+    assert "is rare. It also appeared earlier" in items[0].content
+    assert [item.unusual for item in items] == [True, False, False]
 
 
 def test_nothing_is_called_new_when_there_is_no_history() -> None:
