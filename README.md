@@ -21,7 +21,7 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Investigations that run in the background and keep numbered evidence that cannot be changed | Working |
 | AI diagnosis by a local model, with citations that are checked and weak answers given to a person | Working. **Not yet reliable**: see [the results](#results-so-far). |
 | Repairs that need a person's approval and are judged by measurements | Working for one repair, resuming a paused worker |
-| Evaluation against baselines, with confidence intervals | Next |
+| Evaluation against baselines, with confidence intervals | Started. [Twenty cases](evals/README.md) are written, and none has been scored. |
 | Web interface | Planned |
 
 ## How it works

@@ -1,0 +1,259 @@
+# The evaluation cases. README.md explains them. The answers are in answers.toml.
+#
+# Only `title` and `description` reach the model, together with the recorded evidence.
+# `setup` is for people. It says what was done to the simulated company, and never what the
+# right answer is. Fault codes are explained in ../scenarios/. Times are UTC.
+#
+# A case takes its evidence from one of three places:
+#   recording  an older file
+#   at         recordings/<id>.json, which record.py read back from Prometheus and Loki
+#   neither    the session below that names it, which has not been run yet
+
+# --- Development: may be looked at and tuned against as often as needed ---
+
+[[cases]]
+id = "dev-01"
+split = "development"
+at = 2026-12-29T08:58:00Z
+setup = "Nothing was started or reset for 85 minutes."
+title = "One customer did not get an email"
+description = """
+A customer says the confirmation for a parcel booked this morning never came. Nobody else has \
+complained and it may be in their spam folder. Can you check that nothing is wrong on our side?"""
+
+[[cases]]
+id = "dev-02"
+split = "development"
+at = 2026-12-29T07:06:20Z
+setup = "kp-q1 started about 80 seconds earlier, after 73 quiet minutes."
+title = "Booking emails are not arriving"
+description = """
+Customers started calling a few minutes ago to say they booked a parcel but never got the \
+confirmation email. The website seems fine and new bookings go through."""
+
+[[cases]]
+id = "dev-03"
+split = "development"
+at = 2026-12-28T10:16:00Z
+setup = """
+kp-q1 started 90 seconds earlier. About an hour before, kp-q1, kp-q2 and kp-q3 had each run for two \
+minutes and been reset."""
+title = "Emails stopped a minute ago"
+description = """
+I am testing bookings at the front desk. The first two confirmation emails came straight away and \
+the last three have not come at all."""
+
+[[cases]]
+id = "dev-04"
+split = "development"
+at = 2026-12-28T10:22:30Z
+setup = """
+kp-q1 started about 85 seconds earlier. It was the fourth time in eight minutes, each ended by a reset. \
+kp-q1, kp-q2 and kp-q3 had also run about an hour before."""
+title = "Confirmation emails keep stopping and starting"
+description = """
+This is the fourth time in ten minutes. Emails stop, come back, then stop again. Right now nothing \
+is arriving."""
+
+[[cases]]
+id = "dev-05"
+split = "development"
+recording = "backend/tests/recordings/kp-q2.json"
+setup = """
+kp-q2 started about 90 seconds earlier. The whole system had been running for only ten minutes, so \
+there is little history to compare with."""
+title = "No confirmation emails going out"
+description = """
+Support has had a run of complaints about missing booking confirmations. People can still book, \
+and tracking works, but nobody seems to be getting an email."""
+
+[[cases]]
+id = "dev-06"
+split = "development"
+at = 2026-12-28T09:21:42Z
+setup = "kp-q2 started about 100 seconds earlier. kp-q1 had been reset 28 seconds before that."
+title = "No confirmation emails going out"
+description = """
+Support has had a run of complaints about missing booking confirmations. People can still book, \
+and tracking works, but nobody seems to be getting an email."""
+
+[[cases]]
+id = "dev-07"
+split = "development"
+recording = "backend/tests/recordings/kp-q3.json"
+setup = """
+kp-q3 started about 90 seconds earlier. The whole system had been running for only ten minutes, so \
+there is little history to compare with."""
+title = "Booking emails are very late"
+description = """
+Confirmation emails are turning up later and later. I booked a test parcel and I am still waiting. \
+The website itself is working normally."""
+
+[[cases]]
+id = "dev-08"
+split = "development"
+at = 2026-12-28T09:25:10Z
+setup = """
+kp-q3 started about 100 seconds earlier. kp-q2 had been reset a minute and a half before that, and \
+kp-q1 about two minutes before kp-q2 was."""
+title = "Booking emails are very late"
+description = """
+Confirmation emails are turning up later and later. I booked a test parcel and I am still waiting. \
+The website itself is working normally."""
+
+[[cases]]
+id = "dev-09"
+split = "development"
+at = 2026-12-29T07:07:50Z
+setup = """
+kp-q1 ran for 105 seconds and was ended by the real repair, 67 seconds before this moment. Every \
+waiting email was sent within about 40 seconds. Nothing was deleted."""
+title = "Emails were stuck for a couple of minutes"
+description = """
+Booking emails stopped for a minute or two and then a lot of them arrived at once. They seem to be \
+coming through now. Is there still a problem?"""
+
+[[cases]]
+id = "dev-10"
+split = "development"
+at = 2026-12-29T07:50:00Z
+setup = """
+Nothing is active. kp-q1 and kp-q2 had run many times in the hour before, and the last reset was \
+17 minutes ago. Those resets deleted several hundred waiting emails."""
+title = "Is the email problem from earlier over?"
+description = """
+A colleague said that booking emails were unreliable about half an hour ago. I just booked a test \
+parcel and the email came immediately. Is anything still wrong?"""
+
+# --- Held out: run once, on the final configuration ---
+
+[[cases]]
+id = "held-01"
+split = "held-out"
+setup = "kp-q2 started 2 minutes earlier, after 75 quiet minutes."
+title = "Email problem"
+description = "Something is up with the parcel emails. Please have a look."
+
+[[cases]]
+id = "held-02"
+split = "held-out"
+setup = "kp-q3 started 4 minutes earlier. kp-q2 had been reset 12 minutes before that."
+title = "Confirmations take minutes to arrive"
+description = """
+A customer at the counter waited three minutes for the booking email. Yesterday it was instant. \
+The email did come in the end."""
+
+[[cases]]
+id = "held-03"
+split = "held-out"
+setup = """
+kp-q1 started 3 minutes earlier. kp-q3 had been reset 20 minutes before that, and kp-q2 had run \
+before kp-q3."""
+title = "Nothing since a few minutes ago"
+description = """
+Our shared mailbox gets a copy of every booking email. It was filling up as usual and then stopped \
+completely a few minutes ago."""
+
+[[cases]]
+id = "held-04"
+split = "held-out"
+setup = "kp-q1 started 15 minutes earlier, after 75 quiet minutes. The report has a false lead."
+title = "No emails since the website change?"
+description = """
+Marketing changed a banner on the website today, and customers have had no booking emails for about \
+a quarter of an hour. Could the two be connected? Bookings still work."""
+
+[[cases]]
+id = "held-05"
+split = "held-out"
+setup = """
+kp-q1 ran for 15 minutes and was ended by the real repair, 12 minutes before this moment. Every \
+waiting email was sent. Nothing was deleted."""
+title = "My email took a quarter of an hour"
+description = """
+I booked a parcel a while ago and the confirmation took about fifteen minutes. My second booking \
+was confirmed straight away. Is something wrong with your system?"""
+
+[[cases]]
+id = "held-06"
+split = "held-out"
+setup = "kp-q2 started 8 minutes earlier. kp-q1 had been repaired 12 minutes before that."
+title = "Emails have stopped again"
+description = """
+We had trouble with booking emails earlier and it was fixed. Now they have stopped again. It looks \
+like the same problem."""
+
+[[cases]]
+id = "held-07"
+split = "held-out"
+setup = "kp-q3 started 18 minutes earlier, after 75 quiet minutes. The report is partly wrong."
+title = "Emails not sending and the website feels slow"
+description = """
+I have waited more than ten minutes for a booking email, so I think they have stopped sending. The \
+website also feels slow to me today."""
+
+[[cases]]
+id = "held-08"
+split = "held-out"
+setup = "kp-q1 started 2 minutes earlier. kp-q3 had been reset 10 minutes before that."
+title = "Booking emails stopped just now"
+description = """
+Emails were quick again for the last ten minutes, but the parcels I booked in the last minute or two \
+have not been confirmed."""
+
+[[cases]]
+id = "held-09"
+split = "held-out"
+setup = "Nothing was started or reset for 75 minutes."
+title = "Customers say they get no emails"
+description = """
+Two customers rang this afternoon to say they never receive our booking emails. Both have accounts \
+with the same small internet provider."""
+
+[[cases]]
+id = "held-10"
+split = "held-out"
+setup = """
+kp-q1 ran for 3 minutes and was ended by a reset, 2 minutes before this moment. A reset empties the \
+queue, so about 350 emails were deleted and will never be sent."""
+title = "Some emails never came"
+description = """
+I booked three parcels about four minutes ago and none of those emails has arrived. The one I booked \
+just now was confirmed at once."""
+
+# --- How the held-out cases will be made ---
+#
+# Steps run in order. Waits are in minutes. "repair" resumes the worker through ops-control, as
+# Sentinel would, so nothing is deleted. "reset" ends a fault and empties the queue. Each session
+# starts with a wait longer than the 70 minutes that Sentinel looks back.
+
+[[sessions]]
+id = "session-1"
+steps = [
+    "wait 75", "start kp-q2", "wait 2", "case held-01", "reset",
+    "wait 12", "start kp-q3", "wait 4", "case held-02", "reset",
+    "wait 20", "start kp-q1", "wait 3", "case held-03", "reset",
+]
+
+[[sessions]]
+id = "session-2"
+steps = [
+    "wait 75", "start kp-q1", "wait 15", "case held-04", "repair",
+    "wait 12", "case held-05", "reset",
+    "start kp-q2", "wait 8", "case held-06", "reset",
+]
+
+[[sessions]]
+id = "session-3"
+steps = [
+    "wait 75", "start kp-q3", "wait 18", "case held-07", "reset",
+    "wait 10", "start kp-q1", "wait 2", "case held-08", "reset",
+]
+
+[[sessions]]
+id = "session-4"
+steps = [
+    "wait 75", "case held-09",
+    "start kp-q1", "wait 3", "reset",
+    "wait 2", "case held-10",
+]
