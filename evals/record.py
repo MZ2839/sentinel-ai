@@ -1,23 +1,21 @@
 """Saves the evidence for every case that has a time and no recording yet.
 
 Prometheus and Loki keep seven days, so a case has to be saved within a week of the moment it
-describes. The simulated company must be running. From `backend/`:
-uv run python ../evals/record.py
+describes. The simulated company must be running. From the project folder:
+uv run --project backend python -m evals.record
 """
 
-import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx2
 
+from evals.cases import load_cases
 from sentinel.core.config import TelemetrySettings
 from sentinel.evidence.collect import collect_all
 from sentinel.evidence.items import Window
 from sentinel.evidence.recording import RecordedSource, Recorder
 from sentinel.evidence.sources import LiveSource
-
-FOLDER = Path(__file__).parent
 
 
 def record(live: LiveSource, at: datetime, path: Path) -> None:
@@ -31,17 +29,16 @@ def record(live: LiveSource, at: datetime, path: Path) -> None:
 
 
 def main() -> None:
-    cases = tomllib.loads((FOLDER / "cases.toml").read_text())["cases"]
     settings = TelemetrySettings()
-    (FOLDER / "recordings").mkdir(exist_ok=True)
     with (
         httpx2.Client(base_url=settings.prometheus_url, timeout=10) as prometheus,
         httpx2.Client(base_url=settings.loki_url, timeout=10) as loki,
     ):
-        for case in cases:
-            path = FOLDER / "recordings" / f"{case['id']}.json"
-            if "at" in case and not path.exists():  # a saved recording is never replaced
-                record(LiveSource(prometheus, loki), case["at"].astimezone(UTC), path)
+        for case in load_cases():
+            path = case.recording_path
+            if case.at and not path.exists():  # a saved recording is never replaced
+                path.parent.mkdir(exist_ok=True)
+                record(LiveSource(prometheus, loki), case.at.astimezone(UTC), path)
 
 
 if __name__ == "__main__":

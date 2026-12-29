@@ -86,6 +86,30 @@ services:
       runbooks: { condition: service_completed_successfully, required: false }
     restart: unless-stopped
 
+  # Measures the diagnosis on recorded cases, when evals/run.sh asks for it. The answers are mounted
+  # into this container and are in no image. It is on neither of the simulated company's networks.
+  evals:
+    <<: *backend
+    profiles: [evaluate]
+    command: []
+    entrypoint: ["python", "-m", "evals.run"]
+    working_dir: /repo
+    environment:
+      <<: *backend-environment
+      SENTINEL_OLLAMA_URL: ${SENTINEL_OLLAMA_URL:-http://host.docker.internal:11434}
+      SENTINEL_LLM_MODEL: ${SENTINEL_LLM_MODEL:-ministral-3:14b}
+      # The code as it is now, and not as it was when the image was built.
+      PYTHONPATH: /repo/backend/src
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./evals:/repo/evals
+      - ./knowledge:/repo/knowledge:ro
+      - ./backend/src:/repo/backend/src:ro
+      - ./backend/tests/recordings:/repo/backend/tests/recordings:ro
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
 networks:
   telemetry:
     name: kookaburra-telemetry
