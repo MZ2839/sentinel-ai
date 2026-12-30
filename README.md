@@ -100,6 +100,8 @@ A paused worker can now be handled from the report to a measured recovery. The A
 
 The rules were written by someone who knew the three faults, and they cannot find any other. The AI chooses from 21 causes. Even so, the AI has not yet shown that it is worth having. [The guide](docs/learning/phase-8-evaluation.md) looks at each kind of mistake. These cases are for development. The fair test is the ten that are kept aside.
 
+The table is the first run. The next day the evidence was improved, so that a crash that is over no longer looks current. The score stayed at 5 of 10. One mistake went away, but the checks then refused some answers that named the right cause. [The guide](docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) explains how.
+
 The earlier trials below are a few examples and not an accuracy rate.
 
 **Three different faults and a healthy system, once each**

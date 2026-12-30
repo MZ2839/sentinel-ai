@@ -2,7 +2,7 @@
 
 Twenty incidents with known answers. They will be used to measure how often Sentinel AI names the right cause, and to compare it with simpler methods.
 
-**State:** the cases and answers are written, and the ten development cases are recorded. [The first run](results/2026-12-29T093448Z-development.md) scored the development cases: 10 of 10 for simple rules and 5 of 10 for the full version. The held-out cases are not recorded. All data comes from a simulated company.
+**State:** the cases and answers are written, and the ten development cases are recorded. [The first run](results/2026-12-29T093448Z-development.md) scored the development cases: 10 of 10 for simple rules and 5 of 10 for the full version. Improving the evidence did [not raise the score](../docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did). The held-out cases are not recorded. All data comes from a simulated company.
 
 | File | Contents |
 |---|---|
@@ -55,7 +55,7 @@ Most are quick. These are open to argument:
 - For a fault, the first cause that Sentinel names must be the right one or one that is also accepted.
 - For `none`, any answer is right unless its outcome is `supported`, because only a supported diagnosis can suggest a repair. This is the rule used in the first live test.
 - No answer at all is wrong, even when nothing is broken. The model may try three times to give one that passes the checks.
-- When a case is repeated, it counts once, by majority. Repeats are not new cases.
+- When a case is repeated, it counts once, by majority. Repeats are not new cases. Each repeat asks the questions in a different order, because an answer can depend on what the model was asked just before.
 - A wrong answer that is `supported` is counted separately. It is the most harmful kind, because a person may be asked to approve a repair for it.
 
 ## Set-ups that are compared

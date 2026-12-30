@@ -43,7 +43,9 @@ The tables are printed and saved in `evals/results/`. The JSON file beside them 
 
 **3. Keep half aside.** Each time you change something because of a case, that case stops being a fair test. The held-out cases answer the only question that matters: does it work on incidents that nobody tuned it for? The runner refuses to use them twice.
 
-**4. Repeats are not new cases.** Asking about the same incident three times gives three nearly identical answers. Counting them as 30 cases and not 10 would make the results look far more certain than they are. A case counts once, by majority.
+**4. Repeats are not new cases, and they need a new order.** An answer can depend on what the model was asked just before. The first version of the runner kept one order, so its three repeats were copies of each other and looked perfectly consistent. Then one case was refused three times in a scored run, and was answered correctly when it was asked alone. Now each repeat is shuffled, in a way that is the same in every evaluation.
+
+Even shuffled, asking about the same incident three times gives three nearly identical answers. Counting them as 30 cases and not 10 would make the results look far more certain than they are. A case counts once, by majority.
 
 **5. A small sample needs an interval.** 10 of 10 sounds perfect. The 95% interval still begins at 72%, so a method that fails one time in four could easily have done it.
 
@@ -69,7 +71,28 @@ Ten development cases, three times each, on 29 December 2026. The [full tables](
 
 **One mark is arguable.** In `dev-09` the model said that the worker had been paused and gave the right times. The label is `none`, because the pause was over and a repair would do nothing. Sentinel has no way to say "it was this, and it has ended", so part of that mistake belongs to the design. The label was not changed, because changing labels after seeing the scores is how people fool themselves.
 
-**Repeats were less useful than expected.** The full version gave exactly the same text all three times. Without runbooks, the first answer differed in wording from the second and third in every case, and those two always matched. In `dev-06` that changed the cause. Something that Ollama keeps between questions may be the reason, but this was not tested.
+**Repeats were less useful than expected.** The full version gave exactly the same text all three times. Without runbooks, the first answer differed in wording from the second and third in every case, and those two always matched. In `dev-06` that changed the cause. The repeats were also misleading, as the next day showed: every repeat asked the questions in the same order.
+
+## What changing the evidence did
+
+The first run suggested a cause for some mistakes: the evidence marked an hour-old crash as unusual and a new pause as not. Two changes followed, and the prompt stayed the same. Each version was scored on 30 December 2026 with three repeats in a shuffled order. The predictions, written first, were 5, 6, and 6 or 7.
+
+| Evidence | Right | Single answers right | Wrong but `supported` | No answer | Answers refused by the checks |
+|---|---|---|---|---|---|
+| [As before](../../evals/results/2026-12-30T061509Z-development.md) | 5 of 10 | 15 of 30 | 5 | 0 | 2 |
+| [A: marks only what may be happening now](../../evals/results/2026-12-30T061938Z-development.md) | 5 of 10 | 17 of 30 | 4 | 1 | 15 |
+| [A and B: also says how long ago](../../evals/results/2026-12-30T062442Z-development.md) | 5 of 10 | 15 of 30 | 4 | 1 | 12 |
+
+**The score did not improve, and the predictions were wrong.** The mistakes did change, which is why it pays to look past the total:
+
+- **The old crash is no longer blamed.** `dev-04` went from wrong every time to right every time with change A.
+- **With change B, `dev-04` got no answer at all.** Its answers were refused three times in each repeat. When it was asked once more to see why, all three refused answers named the right cause first. Two were refused for naming it more than once, and one because the third suggestion had no evidence.
+- **So one of our own rules now hides right answers.** Nothing was refused for inventing evidence in any of the three runs. A weak extra suggestion should not sink a good first one. That rule is the next thing to change.
+- **Bad messages are still missed.** `dev-05` was never right and `dev-06` once in nine. Better marks could not help, because nothing old was in the way.
+
+Both changes were kept. Change A corrects something that was false. Change B has shown no benefit yet, and should go if it still shows none once the rule is fixed.
+
+Three versions have now been compared on the same ten cases. The more often that is done, the more likely it is that one of them wins by luck. This is what the held-out half is for.
 
 ## How it can fail
 
@@ -100,7 +123,7 @@ Say what you did after reviewing them yourself. Do not claim a review that you h
 
 <details><summary>3. Your model runs at temperature 0. Why repeat a case?</summary>
 
-Temperature 0 picks the most likely word each time, but the sums on a graphics card can differ slightly between runs, and a near tie can then go the other way. Repeats measure that. They do not measure how the model would do on other incidents. Only more cases can.
+Temperature 0 picks the most likely word each time, but the same question can still get a different answer, depending on what was asked before it. I saw that happen. Small differences in the sums on the graphics card, together with what Ollama keeps between questions, are the likely reason, but I did not prove it. Repeats in a shuffled order measure how much it matters. They do not measure how the model would do on other incidents. Only more cases can.
 </details>
 
 ## Your exercise

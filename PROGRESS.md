@@ -1,7 +1,7 @@
 # Progress
 
-**Last updated:** 29 December 2026
-**Current phase:** Phase 8a, evaluation. The runner, the scorer and two baselines are built on the branch `evaluation`. On the ten development cases, simple rules got 10 right and the full version 5. The held-out cases are not recorded. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
+**Last updated:** 30 December 2026
+**Current phase:** Phase 8a, evaluation. The runner, the scorer and two baselines are built on the branch `evaluation`. On the ten development cases, simple rules got 10 right and the full version 5. Two improvements to the evidence have not changed that. The held-out cases are not recorded. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -61,6 +61,15 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 4. Runner, scorer and baselines | Implemented and tested. Not merged. See [the guide](docs/learning/phase-8-evaluation.md). |
 
 ## Test results
+
+30 December 2026, two changes to the evidence, scored on the development cases:
+
+- **No improvement: 5 of 10 before, 5 with change A and 5 with changes A and B.** The predictions, written first, were 5, 6, and 6 or 7. Single answers: 15, 17 and 15 of 30. [Before](evals/results/2026-12-30T061509Z-development.md), [A](evals/results/2026-12-30T061938Z-development.md), [A and B](evals/results/2026-12-30T062442Z-development.md).
+- Change A: a line is unusual if it is recent and rare, or if it has stopped. An error is unusual only while it still happens. Change B: each kind of line says how long ago the newest was, and a recovering metric says since when. The prompt and the labels were not changed.
+- Change A stopped the model from blaming an old crash: `dev-04` went from wrong three times to right three times.
+- **The checks now refuse good answers.** Refusals rose from 2 to 15 and 12. All were for naming a cause twice or for a cause with nothing in support, and none for invented evidence. With both changes `dev-04` got no answer in any repeat. Asked once more by hand, all three refused answers named the right cause first.
+- **Repeats must be shuffled.** `dev-02` was refused three times in [a first try of change A](evals/results/2026-12-29T101632Z-development.md) and answered correctly when asked alone. Every repeat had used the same order, which hid this. The runner now shuffles. Measured again, the old evidence still gets 5 of 10.
+- 554 platform tests passed: 399 unit and 155 integration. Ruff and Pyright (strict): no errors. 12 parts of the evidence code were broken one at a time in a copy. The tests noticed 11, one test was added, and then all 12 were noticed.
 
 29 December 2026, first scored run, [ten development cases](evals/results/2026-12-29T093448Z-development.md):
 
@@ -207,7 +216,7 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
 2. **Developer:** review the labels in [evals/answers.toml](evals/answers.toml) before the held-out cases are scored, starting with those that [evals/README.md](evals/README.md) calls open to argument.
 3. Record the held-out cases on a night when the computer can stay awake. They are not scored until the diagnosis is final.
-4. Improve the evidence, and measure each change on the development cases. First: an old crash is marked as unusual and a new pause is not, and nothing says whether a fault is still going on.
+4. Stop a weak second or third suggestion from sinking a good first one: drop it, and refuse only what is wrong with the leading cause or any citation that does not exist. Measure that, and remove change B if it still shows no benefit. After that, the bad-message cases.
 5. Decide what the model is for. Rules could answer first, with the model for what they do not know. That can only be judged on faults that the rules were not written for, which arrive with the next three faults.
 6. Build the written incident report, which completes the MVP. Everything that it needs is already stored.
 
@@ -260,7 +269,7 @@ Changed during Phase 8a:
 
 ## Not yet verified
 
-- Why the first of three repeats differs when there are no runbooks. Something that Ollama keeps between questions is a guess.
+- Why the same question can get a different answer. It seems to depend on what the model was asked before, and something that Ollama keeps between questions is a guess.
 - How much the wording of a report matters. `dev-03` uses new words for a moment close to one that the model got wrong live, and this time it was right.
 - How accurate the diagnosis is. One fault repeated and a few cases tried once cannot show it.
 - Whether leftovers from a repaired fault caused the live errors. The trials of a paused worker suggest it. The other two faults have not been tried live from a clean start.
