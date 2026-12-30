@@ -97,11 +97,11 @@ A paused worker can now be handled from the report to a measured recovery. The A
 | About 30 lines of rules, no AI | **10 of 10** | 72% to 100% | 0 |
 | AI without runbooks | 4 of 10 | 17% to 69% | 6 |
 | AI with runbooks, first version | 5 of 10 | 24% to 76% | 5 |
-| [AI with runbooks, as Sentinel works today](evals/results/2026-12-30T065815Z-development.md) | **6 of 10** | 31% to 83% | 4 |
+| [AI with runbooks, as Sentinel works today](evals/results/2026-12-30T070204Z-development.md) | **7 of 10** | 40% to 89% | 3 |
 
 The rules were written by someone who knew the three faults, and they cannot find any other. The AI chooses from 21 causes. Even so, the AI has not yet shown that it is worth having. [The guide](docs/learning/phase-8-evaluation.md) looks at each kind of mistake. These cases are for development. The fair test is the ten that are kept aside.
 
-Between the two AI versions, the evidence stopped presenting a crash that is over as if it were current. That alone changed nothing, because our own checks then refused some answers that named the right cause. Once the checks were corrected, one more case was right. [The guide](docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) tells the whole story.
+Between the two AI versions, the evidence stopped presenting a crash that is over as if it were current. That alone changed nothing, because our own checks then refused some answers that named the right cause. Once the checks were corrected, two more cases were right. Five versions were compared on these ten cases, so part of that gain may be luck. [The guide](docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) tells the whole story.
 
 The earlier trials below are a few examples and not an accuracy rate.
 

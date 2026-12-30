@@ -90,7 +90,7 @@ The first run suggested a cause for some mistakes: the evidence marked an hour-o
 - **So one of our own rules now hides right answers.** Nothing was refused for inventing evidence in any of the three runs. A weak extra suggestion should not sink a good first one. That rule is the next thing to change.
 - **Bad messages are still missed.** `dev-05` was never right and `dev-06` once in nine. Better marks could not help, because nothing old was in the way.
 
-Both changes were kept. Change A corrects something that was false. Change B has shown no benefit yet, and should go if it still shows none once the rule is fixed.
+Both changes were kept for one more round. Change A corrects something that was false. Change B had shown no benefit, and would go if it still showed none once the rule was fixed.
 
 ## What changing the check did
 
@@ -98,13 +98,13 @@ A second or third suggestion that repeats a cause, or has no evidence, is now dr
 
 | Evidence, with the new check | Right | 95% interval | Single answers right | Wrong but `supported` | Refused |
 |---|---|---|---|---|---|
-| [A and B, as Sentinel works today](../../evals/results/2026-12-30T065815Z-development.md) | **6 of 10** | 31% to 83% | 18 of 30 | 4 | 0 |
-| [A only](../../evals/results/2026-12-30T070204Z-development.md) | 7 of 10 | 40% to 89% | 22 of 30 | 3 | 0 |
+| [A and B](../../evals/results/2026-12-30T065815Z-development.md) | 6 of 10 | 31% to 83% | 18 of 30 | 4 | 0 |
+| [A only, as Sentinel works today](../../evals/results/2026-12-30T070204Z-development.md) | **7 of 10** | 40% to 89% | 22 of 30 | 3 | 0 |
 
 - **All three paused workers are now right every time.** `dev-04` was wrong before any of this work.
-- **Change B still shows no benefit.** It may even do harm. Over both rounds, the two bad-message cases were right in 5 of 12 answers with A alone and in none of 12 with A and B. The repeats are not independent, so this is a hint and not a proof, but it is not a reason to keep B.
-- **Four cases are still wrong today.** Both bad messages (`dev-05`, `dev-06`), the surge that follows other faults (`dev-08`) and the pause that is over (`dev-09`). In every answer about a fault, the right cause was somewhere in the list.
-- **The rules still win**, 10 to 6. The model has not been right on any case that the rules got wrong.
+- **Change B showed no benefit, so it was removed.** It may even have done harm. Over both rounds, the two bad-message cases were right in 5 of 12 answers with A alone and in none of 12 with A and B. The repeats are not independent, so this is a hint and not a proof. More text for the model is not free, and it has to earn its place.
+- **Three cases are still wrong today.** One of the two bad messages (`dev-05`, right once in three tries), the surge that follows other faults (`dev-08`) and the pause that is over (`dev-09`). In every answer about a fault, the right cause was somewhere in the list.
+- **The rules still win**, 10 to 7. The model has not been right on any case that the rules got wrong.
 
 **Do not read too much into 7 against 6.** The two versions differ on one case. Five versions have now been compared on the same ten cases, and the more often that is done, the more likely it is that one of them wins by luck. This is what the held-out half is for.
 

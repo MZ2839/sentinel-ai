@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 30 December 2026
-**Current phase:** Phase 8a, evaluation. The runner, the scorer and two baselines are built on the branch `evaluation`. On the ten development cases, simple rules got 10 right and the full version 5. After changes to the evidence and to the checks, the full version gets 6. The held-out cases are not recorded. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
+**Current phase:** Phase 8a, evaluation. The runner, the scorer and two baselines are built on the branch `evaluation`. On the ten development cases, simple rules got 10 right and the full version 5. After changes to the evidence and to the checks, the full version gets 7. The held-out cases are not recorded. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -65,11 +65,11 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 30 December 2026, a change to the checks, scored on the development cases:
 
 - A second or third suggestion that repeats a cause or has nothing in support is dropped, and no longer refuses the whole answer. The leading cause must still pass every check, and invented evidence anywhere is still refused.
-- **6 of 10 with evidence changes A and B, which is the current code, and 7 of 10 with A alone.** Single answers: 18 and 22 of 30. Nothing was refused in either. The prediction, written first, was 6 for both. [A and B](evals/results/2026-12-30T065815Z-development.md), [A](evals/results/2026-12-30T070204Z-development.md).
-- All three paused workers are right in every repeat. Still wrong today: both bad messages, the surge after other faults, and the pause that is over. All four are `supported`.
-- Change B shows no benefit. Over both rounds, the bad-message cases were right in 5 of 12 answers with A alone and in none of 12 with A and B. That is a hint and not a proof.
+- **6 of 10 with evidence changes A and B, and 7 of 10 with A alone.** Single answers: 18 and 22 of 30. Nothing was refused in either. The prediction, written first, was 6 for both. [A and B](evals/results/2026-12-30T065815Z-development.md), [A](evals/results/2026-12-30T070204Z-development.md).
+- All three paused workers are right in every repeat. Still wrong with A alone: one of the two bad messages, the surge after other faults, and the pause that is over. All three are `supported`.
+- Change B shows no benefit. Over both rounds, the bad-message cases were right in 5 of 12 answers with A alone and in none of 12 with A and B. That is a hint and not a proof. **It was removed.** The code is now identical to the version that scored 7, so it was not scored again.
 - The rules still get 10 of 10, and the full version has not been right on any case that they got wrong.
-- 564 platform tests passed: 409 unit and 155 integration. Ruff and Pyright (strict): no errors. Eight parts of the check were broken one at a time in a copy, and the tests noticed all eight.
+- 554 platform tests passed after the removal: 399 unit and 155 integration. Ruff and Pyright (strict): no errors. Eight parts of the check were broken one at a time in a copy, and the tests noticed all eight.
 
 30 December 2026, two changes to the evidence, scored on the development cases:
 
@@ -225,7 +225,7 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
 2. **Developer:** review the labels in [evals/answers.toml](evals/answers.toml) before the held-out cases are scored, starting with those that [evals/README.md](evals/README.md) calls open to argument.
 3. Record the held-out cases on a night when the computer can stay awake. They are not scored until the diagnosis is final.
-4. Remove evidence change B, which has shown no benefit in two rounds. Then be careful with more tuning: five versions have been compared on the same ten cases, so small gains may be luck.
+4. Be careful with more tuning: five versions have been compared on the same ten cases, so small gains may be luck.
 5. Decide what the model is for. Rules could answer first, with the model for what they do not know. That can only be judged on faults that the rules were not written for, which arrive with the next three faults.
 6. Build the written incident report, which completes the MVP. Everything that it needs is already stored.
 

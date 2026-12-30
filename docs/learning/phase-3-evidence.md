@@ -44,7 +44,7 @@ The recordings caught a third case. Just after the worker was paused, only one o
 
 **5. Record reality, then replay it.** The tests use real answers from Prometheus and Loki, saved while each fault was active. Invented test data would only prove that the code handles what its author imagined. The expected findings were written down before the recordings were made.
 
-**6. Say what is happening now, and what is over.** This was added on 29 December 2026, after the [first evaluation](phase-8-evaluation.md). Until then, a crash that had ended an hour ago was marked as unusual and came first, while a second pause within the hour was not marked at all. Now an error is unusual only while it still happens, a rare line is unusual whenever it is recent, and everything unusual comes first. Each kind of line also says how long ago the newest one was written, and a metric that is recovering says since when.
+**6. Say what is happening now, and what is over.** This was added on 29 December 2026, after the [first evaluation](phase-8-evaluation.md). Until then, a crash that had ended an hour ago was marked as unusual and came first, while a second pause within the hour was not marked at all. Now an error is unusual only while it still happens, a rare line is unusual whenever it is recent, and everything unusual comes first. Saying how long ago each line was written was tried as well. It did not help the model, so it was removed.
 
 ## How it can fail
 

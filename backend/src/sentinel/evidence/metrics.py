@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from enum import StrEnum
-from itertools import takewhile
 from statistics import fmean, median, quantiles
 from typing import NamedTuple
 
@@ -40,8 +39,6 @@ class MetricSummary(NamedTuple):
     now: float | None
     usual: UsualRange | None
     changed_at: datetime | None
-    # Set when the newest readings are usual again. The verdict changes after a whole minute.
-    back_since: datetime | None = None
 
 
 def summarise(
@@ -63,12 +60,9 @@ def summarise(
     low, high = usual.low - margin, usual.high + margin
     if low <= now <= high:
         return MetricSummary(Verdict.USUAL, now, usual, None)
-    back = list(takewhile(lambda point: low <= point.value <= high, reversed(recent)))
-    back_since = back[-1].at if len(back) >= RECOVERED_POINTS else None
     if now > high:
-        began = _began(recent, lambda v: v > high)
-        return MetricSummary(Verdict.HIGHER, now, usual, began, back_since)
-    return MetricSummary(Verdict.LOWER, now, usual, _began(recent, lambda v: v < low), back_since)
+        return MetricSummary(Verdict.HIGHER, now, usual, _began(recent, lambda v: v > high))
+    return MetricSummary(Verdict.LOWER, now, usual, _began(recent, lambda v: v < low))
 
 
 def _began(recent: list[Point], unusual: Callable[[float], bool]) -> datetime | None:
@@ -114,8 +108,6 @@ def collect_metric(source: EvidenceSource, metric: Metric, window: Window) -> Ev
         elif summary.changed_at == recent[0].at:
             event = "Already unusual at"  # it began before the readings shown here
         lines.append(f"{event}: {clock(summary.changed_at)} UTC.")
-    if summary.back_since:
-        lines.append(f"Back to usual since {clock(summary.back_since)} UTC, for under a minute.")
     lines.append(f"One reading a minute: {_readings(recent, window.recent)}.")
 
     reference = f"Prometheus: {definition.query} ({describe(window.recent)} UTC)"

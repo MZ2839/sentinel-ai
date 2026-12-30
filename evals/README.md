@@ -2,7 +2,7 @@
 
 Twenty incidents with known answers. They will be used to measure how often Sentinel AI names the right cause, and to compare it with simpler methods.
 
-**State:** the cases and answers are written, and the ten development cases are recorded. [The first run](results/2026-12-29T093448Z-development.md) scored the development cases: 10 of 10 for simple rules and 5 of 10 for the full version. After [two rounds of changes](../docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) the full version gets [6 of 10](results/2026-12-30T065815Z-development.md). The held-out cases are not recorded. All data comes from a simulated company.
+**State:** the cases and answers are written, and the ten development cases are recorded. [The first run](results/2026-12-29T093448Z-development.md) scored the development cases: 10 of 10 for simple rules and 5 of 10 for the full version. After [two rounds of changes](../docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) the full version gets [7 of 10](results/2026-12-30T070204Z-development.md). The held-out cases are not recorded. All data comes from a simulated company.
 
 | File | Contents |
 |---|---|

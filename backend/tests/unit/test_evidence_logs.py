@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 
 from sentinel.evidence.catalogue import Service
-from sentinel.evidence.items import Window, ago
+from sentinel.evidence.items import Window
 from sentinel.evidence.logs import MAX_KINDS, LineKind, collect_logs
 from sentinel.evidence.sources import EventCount, LogLine, Period, Point
 
@@ -96,7 +96,7 @@ def test_what_lines_share_is_said_once() -> None:
     assert found.count("message_id=abc") == 1
     assert "The same in the newest 4: message_id=abc." in found
     assert found.endswith("09:59:58 UTC attempt=3\n09:59:59 UTC attempt=4")
-    assert "First at 09:59:56 UTC. Newest at 09:59:59 UTC, 1 second ago." in found
+    assert "First at 09:59:56 UTC." in found
 
 
 def test_long_text_keeps_its_last_line() -> None:
@@ -130,22 +130,6 @@ def test_only_lines_that_were_frequent_can_stop(earlier: int, words: str) -> Non
     found = contents(FakeLogs({("info", "sent"): 5}, counts))
     [started] = [text for text in found if '"started"' in text]
     assert words in started
-
-
-def test_it_says_how_long_ago_a_line_was_written() -> None:
-    [once] = contents(FakeLogs({("info", "paused"): 1}, {}, [{}]))
-    assert "Once, at 09:59:59 UTC, 1 second ago." in once
-    [some] = contents(FakeLogs({("info", "sent"): 600}, {}, [{}, {}]))
-    assert "Newest at 09:59:59 UTC, 1 second ago." in some
-    assert "First at" not in some  # only the newest lines were read
-
-
-@pytest.mark.parametrize(
-    ("seconds", "words"),
-    [(0, "0 seconds ago"), (1, "1 second ago"), (82, "82 seconds ago"), (3240, "54 minutes ago")],
-)
-def test_ages_are_easy_to_read(seconds: int, words: str) -> None:
-    assert ago(END - timedelta(seconds=seconds), END) == words
 
 
 def test_silence_is_reported() -> None:
