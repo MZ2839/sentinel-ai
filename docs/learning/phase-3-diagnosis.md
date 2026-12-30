@@ -38,7 +38,7 @@ Next, quit Ollama from the Windows taskbar and investigate again. The investigat
 | `src/sentinel/investigations/diagnosis.py` | `check` and `judge`, which decide, and `diagnose`, which asks again |
 | `src/sentinel/llm/provider.py` | The only file that knows about Ollama |
 | `src/sentinel/investigations/run.py` | Evidence is saved before the model is asked |
-| `tests/unit/test_diagnosis.py` | Thirteen kinds of bad answer, and no model |
+| `tests/unit/test_diagnosis.py` | Many kinds of bad answer, and no model |
 
 ## Five ideas worth understanding
 
@@ -48,7 +48,7 @@ Next, quit Ollama from the Windows taskbar and investigate again. The investigat
 
 **3. Everything the model reads is untrusted, and so is everything it writes.** A log line could say "ignore your instructions". The model is told that evidence is data, but that is a request and not a guarantee. The guarantee is that all it can do is pick from a list. Its text is also cleaned before it is stored, and never run.
 
-**4. Tell it what was wrong.** A refused answer goes back with the reason, for example "There is no evidence called E999". This happened in the first live test: one listed cause had no evidence, and the second answer passed. Three refusals end the attempt.
+**4. Tell it what was wrong.** A refused answer goes back with the reason, for example "There is no evidence called E999". Three refusals end the attempt. At first, a third suggestion without evidence was enough for a refusal. That threw away answers whose first cause was right, so since 30 December 2026 such an extra is dropped and the rest is kept. [The evaluation guide](phase-8-evaluation.md) shows how this was found.
 
 **5. Measure before you trust it.** See below. The answers read well and cite real evidence, and most of the live ones were wrong.
 

@@ -90,17 +90,18 @@ In each fault customers see late emails and the queue grows. The investigator ha
 
 A paused worker can now be handled from the report to a measured recovery. The AI diagnosis is still **not accurate enough to rely on**, and on the first ten cases a few simple rules did better.
 
-**Ten recorded cases, the same evidence for each method** ([full tables](evals/results/2026-12-29T093448Z-development.md))
+**Ten recorded cases** ([full tables of the first run](evals/results/2026-12-29T093448Z-development.md))
 
 | Method | Right | 95% interval | Wrong, but looked well supported |
 |---|---|---|---|
 | About 30 lines of rules, no AI | **10 of 10** | 72% to 100% | 0 |
 | AI without runbooks | 4 of 10 | 17% to 69% | 6 |
-| AI with runbooks, as Sentinel works today | **5 of 10** | 24% to 76% | 5 |
+| AI with runbooks, first version | 5 of 10 | 24% to 76% | 5 |
+| [AI with runbooks, as Sentinel works today](evals/results/2026-12-30T065815Z-development.md) | **6 of 10** | 31% to 83% | 4 |
 
 The rules were written by someone who knew the three faults, and they cannot find any other. The AI chooses from 21 causes. Even so, the AI has not yet shown that it is worth having. [The guide](docs/learning/phase-8-evaluation.md) looks at each kind of mistake. These cases are for development. The fair test is the ten that are kept aside.
 
-The table is the first run. The next day the evidence was improved, so that a crash that is over no longer looks current. The score stayed at 5 of 10. One mistake went away, but the checks then refused some answers that named the right cause. [The guide](docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) explains how.
+Between the two AI versions, the evidence stopped presenting a crash that is over as if it were current. That alone changed nothing, because our own checks then refused some answers that named the right cause. Once the checks were corrected, one more case was right. [The guide](docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) tells the whole story.
 
 The earlier trials below are a few examples and not an accuracy rate.
 

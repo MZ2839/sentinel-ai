@@ -1,0 +1,2484 @@
+{
+ "about": {
+  "note": "Measured on a simulated company. None of this data is real.",
+  "split": "development",
+  "repeats": 3,
+  "started_at": "2026-12-30T06:58:15Z",
+  "commit": "28366d1df487",
+  "prompt_version": 2,
+  "model": "ministral-3:14b",
+  "model_digest": "4760c35aeb9d9e9c6174c2492562c0b999e80a222804fd96b1915ab72bbcdcf7",
+  "context_tokens": 16384,
+  "ollama": "0.40.26"
+ },
+ "runs": [
+  {
+   "configuration": "full",
+   "case": "dev-06",
+   "repeat": 1,
+   "cause": "worker_stopped",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The **notification worker stopped unexpectedly** due to a `KeyError('recipient_email')` in the notifier service. This error caused the worker to crash repeatedly (evidenced by `worker_stopped` logs, E15), preventing it from processing the queue. The queue grew rapidly (E5), emails stopped being sent (E4), and the worker became unreachable (E2). The API and bookings remain unaffected (E1, E3, E7), ruling out broader system failures.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E2",
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E16",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "A **malformed message** in the queue (missing `recipient_email`) triggered the worker's failure. The repeated `KeyError` (E15, E16) suggests a systemic issue with message formatting, likely due to a recent code change or data corruption. However, the worker's complete unavailability (E2) and the lack of other malformed messages in logs make this less likely than a worker crash.",
+      "cause": "malformed_message",
+      "supports": [
+       "E15",
+       "E16",
+       "E19"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E4",
+       "E5",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11"
+      ]
+     },
+     {
+      "explanation": "The **notification worker was paused** (E17, E18) and then resumed, but the underlying issue (missing `recipient_email`) caused it to crash repeatedly (E15, E20). The pause/resume logs (E17, E18) suggest manual intervention, but the worker's inability to recover points to a deeper problem (e.g., bug or misconfiguration) rather than just pausing. This is secondary to the worker crash as the root cause.",
+      "cause": "worker_paused",
+      "supports": [
+       "E17",
+       "E18"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4713,
+   "output_tokens": 586,
+   "milliseconds": 13233
+  },
+  {
+   "configuration": "full",
+   "case": "dev-03",
+   "repeat": 1,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows that the notification worker was explicitly paused at 10:14:30 UTC (E10), which caused the queue to fill up with notifications (E5) and no emails to be sent (E4). The worker's heartbeat logs (E17) confirm it is still running but not processing messages, and the lack of 'consumption_resumed' logs (E14) or 'notification_sent' logs (E18) after the pause supports this. The bookings API and queue remain reachable (E1, E2), and no errors in the API or database are reported, ruling out other causes.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E10",
+       "E17"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E11",
+       "E12",
+       "E13",
+       "E15"
+      ]
+     },
+     {
+      "explanation": "If the worker was stopped and not restarted automatically, it could also explain the lack of emails (E4) and the growing queue (E5). However, the worker's heartbeat logs (E17) show it is still active, and the pause log (E10) explicitly indicates the worker was paused rather than stopped. This makes 'worker_stopped' less likely, but it remains a possible cause if the pause was unintended and the worker failed to resume.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E4",
+       "E5"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E17"
+      ]
+     },
+     {
+      "explanation": "A malformed message in the queue could cause the worker to pause processing (E10) or fail entirely, leading to no emails being sent (E4). However, there are no recent logs indicating malformed messages (e.g., errors like 'KeyError' after the pause), and the worker's pause log (E10) is standalone. This makes 'malformed_message' less likely, but it cannot be entirely ruled out if the pause was triggered by an undetected malformed message.",
+      "cause": "malformed_message",
+      "supports": [
+       "E4",
+       "E5",
+       "E10"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8",
+       "E9",
+       "E11",
+       "E12",
+       "E13",
+       "E15",
+       "E17"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4335,
+   "output_tokens": 596,
+   "milliseconds": 8333
+  },
+  {
+   "configuration": "full",
+   "case": "dev-09",
+   "repeat": 1,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence strongly suggests that the notification worker was **paused** for a short period (around 2 minutes), causing a backlog of notifications to accumulate in the queue. The logs show a `consumption_paused` event at **07:04:58 UTC** and a `consumption_resumed` event at **07:06:43 UTC**, coinciding with the unusual spike in notifications waiting in the queue (E5) and the sudden burst of emails sent afterward (E4). The queue cleared shortly after the worker resumed, and the delay for the slowest 5% of emails (E6) spiked during this period, confirming the bottleneck. The API and worker reachability metrics (E1, E2) remained normal, ruling out service outages.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E6",
+       "E10",
+       "E11"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8"
+      ]
+     },
+     {
+      "explanation": "The evidence does not rule out the possibility of a **temporary worker slowdown** (e.g., due to resource constraints or a bug), but this is less likely than a deliberate pause. While the worker was paused (E10, E11), the logs do not show signs of memory exhaustion, crashes, or timeouts that would typically cause a worker to slow down or stop. The sudden resumption and immediate clearing of the queue (E5) further suggest an intentional action rather than a performance issue. However, if the worker had been slow before being paused, it could have contributed to the backlog, but this is speculative and not directly supported by the metrics.",
+      "cause": "worker_slow",
+      "supports": [
+       "E5",
+       "E6"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E10",
+       "E11",
+       "E13"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 3673,
+   "output_tokens": 654,
+   "milliseconds": 8731
+  },
+  {
+   "configuration": "full",
+   "case": "dev-10",
+   "repeat": 1,
+   "cause": "worker_stopped",
+   "outcome": "unsupported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows that the notification worker stopped due to a `KeyError('recipient_email')` (E12, E13), which caused it to crash and halt processing. The logs indicate the worker was stopped at 07:32:04 UTC (E12) and has not restarted automatically. The absence of `worker_started` logs (E11) and the fact that the worker is currently reachable (E2) but not processing messages (no `unfinished_messages_requeued` logs since the crash, E10) confirms it is not running. This is the root cause of the earlier email unreliability, as the worker is responsible for sending notifications.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E10",
+       "E11",
+       "E12",
+       "E13"
+      ],
+      "contradicts": [
+       "E2",
+       "E5",
+       "E6",
+       "E17",
+       "E18"
+      ]
+     },
+     {
+      "explanation": "The `KeyError('recipient_email')` (E12, E13) suggests a malformed message in the queue, where the `recipient_email` field was missing or invalid. This could be due to a bug in the API or a corrupted message. However, since the worker stopped and did not restart, this is more likely a symptom of the root cause (`worker_stopped`) rather than the root cause itself. The absence of recent `notification_failed` logs (E13) also suggests this issue has been resolved or is no longer active.",
+      "cause": "malformed_message",
+      "supports": [
+       "E12",
+       "E13"
+      ],
+      "contradicts": [
+       "E5",
+       "E17",
+       "E18"
+      ]
+     },
+     {
+      "explanation": "The logs show that the worker was paused and then resumed earlier (E15, E16), but this activity stopped at 07:25:42 UTC. While this could indicate a temporary issue, the current state (worker stopped, E12) suggests this is unrelated to the ongoing problem. The pause/resume events are historical and do not explain the current lack of worker activity.",
+      "cause": "worker_paused",
+      "supports": [
+       "E15",
+       "E16"
+      ],
+      "contradicts": [
+       "E2",
+       "E17",
+       "E18"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4302,
+   "output_tokens": 540,
+   "milliseconds": 7572
+  },
+  {
+   "configuration": "full",
+   "case": "dev-05",
+   "repeat": 1,
+   "cause": "bad_release",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The **notification worker** is failing to process messages due to a **KeyError('recipient_email')** in the code, causing it to repeatedly stop (as seen in logs E15 and E16). This error suggests a bug in the worker's logic where it cannot access the `recipient_email` field in the message payload, leading to crashes and preventing email delivery. The worker is restarting (E18) but failing immediately (E15), which explains why notifications are not being sent (E4) and the queue is growing (E5).",
+      "cause": "bad_release",
+      "supports": [
+       "E2",
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E16",
+       "E17",
+       "E18"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **malformed message** in the queue (evidenced by repeated `KeyError('recipient_email')` in E15 and E16) could be a symptom of a deeper issue, such as a **malformed_message** being stuck in the queue. However, since the error is consistent across multiple messages (different `message_id`s in E16), it is more likely a code bug than a single corrupt message. Still, if the worker crashes on every message due to missing fields, it could indicate a systemic issue with how messages are structured or passed to the worker.",
+      "cause": "malformed_message",
+      "supports": [
+       "E15",
+       "E16",
+       "E17"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **worker_stopped** state (E2, E15) could also be caused by an **out-of-memory condition** (worker_out_of_memory), but there is no direct evidence of memory exhaustion in the logs or metrics. The worker is crashing due to a **KeyError**, not memory limits, and the logs do not mention memory-related issues. Thus, this is less likely than a code bug.",
+      "cause": "worker_out_of_memory",
+      "supports": [
+       "E2",
+       "E15"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4565,
+   "output_tokens": 619,
+   "milliseconds": 8727
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-01",
+   "repeat": 1,
+   "cause": "unknown",
+   "outcome": "unknown",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-09",
+   "repeat": 1,
+   "cause": "unknown",
+   "outcome": "unknown",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-01",
+   "repeat": 1,
+   "cause": "mail_login_refused",
+   "outcome": "unsupported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The log **E10** shows repeated `mail_provider_retry` warnings for specific parcel IDs, indicating that the notification worker is failing to send emails due to repeated retries with the mail provider. This suggests the mail provider is not accepting the login credentials or is otherwise rejecting the connection attempts. The fact that other metrics (e.g., **E2**, **E4**, **E5**) show normal email-sending rates and no queue buildup implies the issue is isolated to specific emails, not a systemic failure. The customer's missing email aligns with this pattern.",
+      "cause": "mail_login_refused",
+      "supports": [
+       "E10"
+      ],
+      "contradicts": [
+       "E2",
+       "E4",
+       "E5",
+       "E6",
+       "E7",
+       "E8",
+       "E9",
+       "E11",
+       "E12"
+      ]
+     },
+     {
+      "explanation": "The `mail_provider_retry` warnings (**E10**) could also indicate a broader issue with the mail provider itself, such as downtime or misconfiguration. While the metrics show the worker is reachable (**E2**) and sending emails (**E4**), the repeated retries for specific parcels suggest the mail provider is intermittently rejecting requests. This is less likely than `mail_login_refused` but remains plausible if the provider is experiencing transient issues or throttling.",
+      "cause": "mail_provider_down",
+      "supports": [
+       "E10"
+      ],
+      "contradicts": [
+       "E2",
+       "E4",
+       "E5",
+       "E6",
+       "E7",
+       "E8",
+       "E9",
+       "E11",
+       "E12"
+      ]
+     },
+     {
+      "explanation": "If the mail provider is rejecting login attempts due to a misconfiguration (e.g., incorrect credentials or API keys), this could be classified as a `bad_configuration` issue. The repeated retries (**E10**) for specific parcels suggest a configuration problem rather than a systemic failure, as other emails are being sent successfully. This is less likely than `mail_login_refused` but could explain the isolated failures if the configuration was recently updated or corrupted.",
+      "cause": "bad_configuration",
+      "supports": [
+       "E10"
+      ],
+      "contradicts": [
+       "E2",
+       "E4",
+       "E5",
+       "E6",
+       "E7",
+       "E8",
+       "E9",
+       "E11",
+       "E12"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 3420,
+   "output_tokens": 539,
+   "milliseconds": 7324
+  },
+  {
+   "configuration": "full",
+   "case": "dev-08",
+   "repeat": 1,
+   "cause": "malformed_message",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence strongly suggests that the notification worker is repeatedly stopping due to a **KeyError('recipient_email')** in its processing logic (E15, E16). This error indicates that messages in the queue lack the required `recipient_email` field, causing the worker to fail and restart. The worker is being restarted frequently (E20), and the queue is not being processed efficiently, leading to a backlog (E5). The unusual spike in parcels booked per second (E3) and notifications waiting (E5) aligns with the worker's inability to handle messages, causing delays in email delivery (E6).",
+      "cause": "malformed_message",
+      "supports": [
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E16",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The notification worker was paused (E17) and then resumed (E18), which could indicate an attempt to recover from a failure. However, the repeated `worker_stopped` errors (E15, E16) and the inability to process messages suggest that the worker is not functioning correctly after resuming. This aligns with the worker being unable to handle malformed messages, leading to its repeated crashes and restarts.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E15",
+       "E16",
+       "E17",
+       "E18",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The sudden spike in bookings (E3) and notifications waiting (E5) could indicate a traffic surge, but the primary issue appears to be the worker's inability to process messages due to malformed data. While traffic surge (E3) contributes to the queue backlog, it is not the root cause of the worker's repeated failures. The evidence points more directly to malformed messages causing the worker to crash.",
+      "cause": "traffic_surge",
+      "supports": [
+       "E3",
+       "E5"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8",
+       "E15",
+       "E16",
+       "E19",
+       "E20"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4736,
+   "output_tokens": 612,
+   "milliseconds": 8660
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-04",
+   "repeat": 1,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-06",
+   "repeat": 1,
+   "cause": "malformed_message",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-07",
+   "repeat": 1,
+   "cause": "traffic_surge",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows a sudden spike in booking rates (E3) and a corresponding increase in notification emails sent per second (E4), but with a massive backlog of notifications waiting in the queue (E5). The slowest 5% of emails now take an average of 42.1 seconds to send (E6), compared to the usual 0.238 seconds. This suggests the system is overwhelmed by a surge in traffic, causing delays in processing and sending emails. The logs (E14, E18) show high activity in the notification worker, but the queue is growing rapidly, indicating the worker cannot keep up with the influx of bookings. The API and worker are both reachable (E1, E2), and there are no signs of failures or timeouts in the API logs (E7, E8).",
+      "cause": "traffic_surge",
+      "supports": [
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E14",
+       "E18"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8"
+      ]
+     },
+     {
+      "explanation": "The notification worker is experiencing repeated retries for sending emails (E15), which could indicate a problem with the mail provider or login credentials. While the worker is still operational and sending emails (E17, E18), the delays and retries suggest the mail provider may be throttling or rejecting connections, causing the worker to slow down and accumulate a backlog. This is supported by the unusual spike in `mail_provider_retry` warnings (E15), which are not typical under normal conditions.",
+      "cause": "mail_login_refused",
+      "supports": [
+       "E5",
+       "E6",
+       "E15",
+       "E18"
+      ],
+      "contradicts": [
+       "E2",
+       "E17"
+      ]
+     },
+     {
+      "explanation": "The logs indicate that the notification worker was restarted around 10:05 UTC (E16), and the API was also restarted at a similar time (E9-E13). While the services are now reachable (E1, E2), the restart may have caused a temporary disruption in the queue processing, leading to the current backlog. If the worker was not properly initialized or if there was a misconfiguration after the restart, it could explain the delays in email notifications. However, this is less likely than a traffic surge or mail provider issue, as the services are now operational.",
+      "cause": "bad_release",
+      "supports": [
+       "E5",
+       "E6",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E16"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4086,
+   "output_tokens": 630,
+   "milliseconds": 8674
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-08",
+   "repeat": 1,
+   "cause": "traffic_surge",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-07",
+   "repeat": 1,
+   "cause": "traffic_surge",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-04",
+   "repeat": 1,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows a cyclical pattern of the notification worker pausing and resuming, which directly correlates with the intermittent stopping and starting of confirmation emails. The logs (E10, E11) indicate repeated 'consumption_paused' and 'consumption_resumed' events, suggesting the worker is intentionally paused and then resumed. This behavior aligns with the symptoms described in the report, where emails stop and then resume intermittently. The worker is reachable (E2), but it is not actively processing messages due to being paused.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E10",
+       "E11",
+       "E17"
+      ],
+      "contradicts": [
+       "E2",
+       "E7",
+       "E8"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4327,
+   "output_tokens": 538,
+   "milliseconds": 7770
+  },
+  {
+   "configuration": "full",
+   "case": "dev-02",
+   "repeat": 1,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows that the notification worker was explicitly paused at 07:04:58 UTC (E10), which caused the queue to fill up with notifications (E5) and no emails to be sent (E4). The bookings API and worker are both reachable (E1, E2), and bookings continue normally (E3, E9), so the issue is not a failure of those services. The pause is the root cause, as it directly stopped email processing while leaving the system otherwise functional.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E10",
+       "E12"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7",
+       "E8",
+       "E9"
+      ]
+     },
+     {
+      "explanation": "If the notification worker had stopped unexpectedly (E19), the queue would still grow (E5), but there would be no explicit pause log (E10). Since the worker is reachable (E2) and logs a pause (E10), this is less likely than a deliberate pause. However, if the pause was unintended (e.g., due to a misconfiguration or bug), it could still be the root cause. The lack of emails sent (E4) and queue buildup (E5) align with this scenario, but the explicit pause log (E10) makes this secondary to the primary cause.",
+      "cause": "bad_release",
+      "supports": [
+       "E4",
+       "E5",
+       "E10"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7",
+       "E8",
+       "E9"
+      ]
+     },
+     {
+      "explanation": "If the mail provider were down or refusing logins (E11 shows retry attempts), emails would not be sent (E4), but the queue would not fill up as quickly without a pause (E10). The retry logs (E11) suggest transient failures, but the primary issue is the worker's paused state (E10), not the mail provider. This is a secondary possibility if the pause were due to mail provider issues, but the evidence does not strongly support this as the root cause.",
+      "cause": "mail_provider_down",
+      "supports": [
+       "E4",
+       "E11"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E5",
+       "E10"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 3601,
+   "output_tokens": 556,
+   "milliseconds": 7638
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-05",
+   "repeat": 1,
+   "cause": "malformed_message",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-02",
+   "repeat": 1,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-10",
+   "repeat": 1,
+   "cause": "unknown",
+   "outcome": "unknown",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-03",
+   "repeat": 1,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-04",
+   "repeat": 2,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows a cyclical pattern of the notification worker pausing and resuming, which directly correlates with the intermittent stopping and starting of confirmation emails. The logs (E10, E11) indicate repeated 'consumption_paused' and 'consumption_resumed' events, suggesting the worker is intentionally paused and then resumed. This behavior aligns with the symptoms described in the report, where emails stop and then resume intermittently. The worker is reachable (E2), but it is not actively processing messages due to being paused.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E10",
+       "E11",
+       "E17"
+      ],
+      "contradicts": [
+       "E2",
+       "E7",
+       "E8"
+      ]
+     },
+     {
+      "explanation": "The repeated pausing and resuming of the worker (E10, E11) could indicate an automated or manual intervention, possibly due to a misconfiguration or an automated system reacting to a perceived issue (e.g., mail provider throttling or queue backlog). While the evidence does not explicitly point to a configuration issue, the cyclical nature of the problem suggests a recurring intervention rather than a one-time failure. This is less likely than the primary cause but remains plausible given the logs.",
+      "cause": "bad_configuration",
+      "supports": [
+       "E10",
+       "E11",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4327,
+   "output_tokens": 527,
+   "milliseconds": 6664
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-04",
+   "repeat": 2,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-09",
+   "repeat": 2,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence strongly suggests that the notification worker was **paused** for a short period (around 2 minutes), causing a backlog of notifications to accumulate in the queue. The logs show a `consumption_paused` event at **07:04:58 UTC** and a `consumption_resumed` event at **07:06:43 UTC**, coinciding with the unusual spike in notifications waiting in the queue (E5) and the sudden burst of emails sent afterward (E4). The queue cleared shortly after the worker resumed, and the delay for the slowest 5% of emails (E6) spiked during this period, confirming the bottleneck. The API and worker reachability metrics (E1, E2) remained normal, ruling out service outages.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E6",
+       "E10",
+       "E11"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8"
+      ]
+     },
+     {
+      "explanation": "The sudden pause in the notification worker could have been triggered by an **external intervention** (e.g., manual pause or an automated safety mechanism). The runbooks (E17, E18) mention pausing the worker before resuming, implying that someone or something intentionally stopped it. While the evidence does not explicitly state the reason for the pause, the logs (E10, E11) confirm the worker was paused and later resumed, which aligns with this cause. The lack of errors in other metrics (e.g., API reachability, database issues) supports that this was an isolated action rather than a systemic failure.",
+      "cause": "unknown",
+      "supports": [
+       "E10",
+       "E11",
+       "E15",
+       "E17",
+       "E18"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7",
+       "E8"
+      ]
+     },
+     {
+      "explanation": "The evidence does not support a **worker slowdown** (e.g., due to high load or memory issues), as the worker resumed normally after the pause. However, if the worker had been **slow** before the pause, it could have triggered an automated pause (e.g., due to performance degradation). The spike in `mail_provider_retry` logs (E12) suggests occasional delays in email delivery, but these are not severe enough to explain the full pause. The worker's heartbeat logs (E13) and normal reachability (E2) also rule out prolonged slowdowns or crashes.",
+      "cause": "worker_slow",
+      "supports": [
+       "E12"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E10",
+       "E11",
+       "E13"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 3673,
+   "output_tokens": 634,
+   "milliseconds": 7798
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-05",
+   "repeat": 2,
+   "cause": "malformed_message",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-10",
+   "repeat": 2,
+   "cause": "worker_stopped",
+   "outcome": "unsupported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows that the notification worker stopped due to a `KeyError('recipient_email')` (E12, E13), which caused it to crash and halt processing. The logs indicate the worker was stopped at 07:32:04 UTC (E12) and has not restarted automatically. The absence of `worker_started` logs (E11) and the fact that the worker is currently reachable (E2) but not processing messages (no `unfinished_messages_requeued` logs since the crash, E10) confirms it is not running. This is the root cause of the earlier email unreliability, as the worker is responsible for sending notifications.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E10",
+       "E11",
+       "E12",
+       "E13"
+      ],
+      "contradicts": [
+       "E2",
+       "E5",
+       "E6",
+       "E17",
+       "E18"
+      ]
+     },
+     {
+      "explanation": "The `KeyError('recipient_email')` (E12, E13) suggests a malformed message in the queue, where the `recipient_email` field was missing or invalid. This could be due to a bug in the API or a corrupted message. However, since the worker stopped and did not restart, this is more likely a symptom of the root cause (`worker_stopped`) rather than the root cause itself. The absence of recent `notification_failed` logs (E13) also suggests this issue has been resolved or is no longer active.",
+      "cause": "malformed_message",
+      "supports": [
+       "E12",
+       "E13"
+      ],
+      "contradicts": [
+       "E5",
+       "E17",
+       "E18"
+      ]
+     },
+     {
+      "explanation": "The logs show that the worker was paused and then resumed earlier (E15, E16), but this activity stopped at 07:25:42 UTC. While this could indicate a temporary issue, the current state (worker stopped, E12) suggests this is unrelated to the ongoing problem. The pause/resume events are historical and do not explain the current lack of worker activity.",
+      "cause": "worker_paused",
+      "supports": [
+       "E15",
+       "E16"
+      ],
+      "contradicts": [
+       "E2",
+       "E17",
+       "E18"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4302,
+   "output_tokens": 540,
+   "milliseconds": 6727
+  },
+  {
+   "configuration": "full",
+   "case": "dev-08",
+   "repeat": 2,
+   "cause": "malformed_message",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence strongly suggests that the **notification worker is repeatedly stopping due to a malformed message in the queue**, causing it to crash and restart. Logs E15 and E16 show repeated `worker_stopped` and `notification_failed` errors with a consistent `KeyError: 'recipient_email'`, indicating a structural issue with the message format. The worker is unable to process messages correctly, leading to delays and restarts. The queue is not emptying (E5), and the worker is frequently restarting (E20), which aligns with this cause.",
+      "cause": "malformed_message",
+      "supports": [
+       "E15",
+       "E16",
+       "E20",
+       "E5",
+       "E19"
+      ],
+      "contradicts": [
+       "E1",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **notification worker was paused and then resumed**, which could have caused temporary disruptions in processing messages. Logs E17 and E18 show `consumption_paused` and `consumption_resumed` events, and the queue grew significantly afterward (E5). While this does not fully explain the malformed message issue, it may have contributed to the worker's instability and the backlog of messages. The worker's repeated restarts (E20) could also be related to this instability.",
+      "cause": "worker_paused",
+      "supports": [
+       "E17",
+       "E18",
+       "E5",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **traffic surge** (unusually high booking rate) is overwhelming the notification system, causing delays in email delivery. Metrics E3 and E4 show a sudden spike in bookings and emails sent per second, while E5 shows a growing queue. However, this alone does not explain the worker crashes (E15, E16) or the malformed message errors. It is likely a secondary factor exacerbating the primary issue (malformed messages).",
+      "cause": "traffic_surge",
+      "supports": [
+       "E3",
+       "E4",
+       "E5",
+       "E6"
+      ],
+      "contradicts": [
+       "E1",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4736,
+   "output_tokens": 608,
+   "milliseconds": 7653
+  },
+  {
+   "configuration": "full",
+   "case": "dev-07",
+   "repeat": 2,
+   "cause": "traffic_surge",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows a sudden spike in booking rates (E3) and a corresponding surge in notification emails being sent (E4), but with a massive backlog of notifications waiting in the queue (E5). The slowest 5% of emails now take an average of 42.1 seconds to send (E6), compared to the usual 0.238 seconds. This suggests the system is overwhelmed by an unusually high volume of bookings, causing the queue to grow and delays to accumulate. The worker is still reachable (E2) and sending emails (E4, E18), but the queue is filling faster than it can be processed, consistent with a traffic surge.",
+      "cause": "traffic_surge",
+      "supports": [
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The notification worker is experiencing repeated retries for sending emails (E15), which could indicate a slowdown in the mail provider's ability to handle the volume. While the worker is still running (E2, E16), the delays in sending emails (E6) and the backlog (E5) suggest the mail provider may be struggling to keep up with the increased load, even if it is not entirely down. This is less likely than a traffic surge but could contribute to the delays.",
+      "cause": "mail_provider_down",
+      "supports": [
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E18"
+      ],
+      "contradicts": [
+       "E2",
+       "E17"
+      ]
+     },
+     {
+      "explanation": "The logs show that the notification worker was restarted around 10:05 UTC (E10, E11, E16), which could indicate a manual or automatic restart due to an issue. If the worker was stopped or restarted improperly, it might have caused a temporary slowdown or misconfiguration, leading to the current backlog. However, the worker is currently reachable and processing emails, so this is less likely to be the root cause than the traffic surge.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E10",
+       "E11",
+       "E16"
+      ],
+      "contradicts": [
+       "E2",
+       "E4",
+       "E17",
+       "E18"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4086,
+   "output_tokens": 566,
+   "milliseconds": 7081
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-01",
+   "repeat": 2,
+   "cause": "unknown",
+   "outcome": "unknown",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-02",
+   "repeat": 2,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows that the notification worker was explicitly paused at 07:04:58 UTC (E10), which caused the queue to fill up with notifications (E5) and no emails to be sent (E4). The bookings API and worker are both reachable (E1, E2), and bookings continue normally (E3, E9), so the issue is not a failure of those services. The pause is the root cause, as it directly stopped email processing while leaving the system otherwise functional.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E10",
+       "E12"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7",
+       "E8",
+       "E9"
+      ]
+     },
+     {
+      "explanation": "If the notification worker had stopped unexpectedly (E19), the queue would still grow (E5), but there would be no explicit pause log (E10). Since the worker is reachable (E2) and the pause log exists, this is less likely than `worker_paused`. However, if the worker were stopped and then restarted without clearing the pause state, it could also explain the symptoms. The lack of `notification_sent` logs (E13) after the pause supports this, but the explicit pause log (E10) makes this secondary.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E4",
+       "E5",
+       "E12"
+      ],
+      "contradicts": [
+       "E2",
+       "E10"
+      ]
+     },
+     {
+      "explanation": "If the mail provider were down or refusing logins (E11 shows retry attempts), the worker would still attempt to send emails, but the queue would not fill up as quickly or reach 97 messages (E5). The retry logs (E11) are normal background noise and do not indicate a complete failure. Thus, this is unlikely to be the root cause.",
+      "cause": "mail_provider_down",
+      "supports": [
+       "E11"
+      ],
+      "contradicts": [
+       "E4",
+       "E5",
+       "E10"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 3601,
+   "output_tokens": 488,
+   "milliseconds": 6035
+  },
+  {
+   "configuration": "full",
+   "case": "dev-05",
+   "repeat": 2,
+   "cause": "bad_release",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The **notification worker** is failing to process messages due to a **KeyError('recipient_email')** in the code, causing it to repeatedly stop (as seen in logs E15 and E16). This error suggests a bug in the worker's logic where it cannot access the `recipient_email` field in the message payload, leading to crashes and preventing email delivery. The worker is restarting (E18) but failing again immediately (E15), which explains why notifications are not being sent (E4) and the queue is growing (E5).",
+      "cause": "bad_release",
+      "supports": [
+       "E2",
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E16",
+       "E17",
+       "E18"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **malformed message** in the queue (evidenced by repeated `KeyError('recipient_email')` in E15 and E16) is causing the worker to fail and stop processing. The worker logs (E15, E16) show it cannot handle messages lacking the `recipient_email` field, leading to crashes and a halt in email delivery. This is supported by the queue growing (E5) and the worker being unreachable (E2) while the API remains functional (E1).",
+      "cause": "malformed_message",
+      "supports": [
+       "E2",
+       "E4",
+       "E5",
+       "E15",
+       "E16",
+       "E17"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **worker_stopped** state (E2, E15) is directly tied to the repeated crashes due to the `KeyError('recipient_email')` (E15, E16). The worker is unable to restart successfully because the underlying issue persists, causing it to remain down and unable to process the queue (E5). This is the immediate symptom of the deeper bug (bad_release or malformed_message), but it is a distinct cause in the list.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E2",
+       "E4",
+       "E5",
+       "E15",
+       "E16",
+       "E17",
+       "E18"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4565,
+   "output_tokens": 660,
+   "milliseconds": 8236
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-08",
+   "repeat": 2,
+   "cause": "traffic_surge",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-03",
+   "repeat": 2,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-06",
+   "repeat": 2,
+   "cause": "malformed_message",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-07",
+   "repeat": 2,
+   "cause": "traffic_surge",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-09",
+   "repeat": 2,
+   "cause": "unknown",
+   "outcome": "unknown",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-03",
+   "repeat": 2,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows that the notification worker was explicitly paused at 10:14:30 UTC (E10), which caused the queue to fill up with notifications (E5) and no emails to be sent (E4). The worker's heartbeat logs (E17) show it is still running but not processing messages, and the lack of 'consumption_resumed' logs (E14) confirms it remains paused. This directly explains the sudden drop in emails sent and the accumulation of waiting notifications.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E10",
+       "E17"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7",
+       "E8",
+       "E9"
+      ]
+     },
+     {
+      "explanation": "The logs indicate a historical issue with the worker stopping due to a `KeyError('recipient_email')` (E11, E12), which was resolved 54 minutes ago. While this is unrelated to the current pause, it suggests a potential configuration or data issue in the past that could have led to the worker being paused manually (e.g., as a precautionary measure). However, this is less likely to be the root cause of the current problem.",
+      "cause": "bad_configuration",
+      "supports": [
+       "E11",
+       "E12"
+      ],
+      "contradicts": [
+       "E10",
+       "E14",
+       "E17"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4335,
+   "output_tokens": 495,
+   "milliseconds": 6189
+  },
+  {
+   "configuration": "full",
+   "case": "dev-06",
+   "repeat": 2,
+   "cause": "worker_stopped",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The **notification worker stopped unexpectedly** due to a `KeyError('recipient_email')` in the notifier code (E15, E16). This error caused the worker to crash repeatedly, preventing it from processing the queue. The worker was then restarted (E20), but the queue remained backed up (E5), and the worker was paused and resumed (E17, E18), indicating manual intervention. The absence of emails being sent (E4) and the growing queue (E5) confirm the worker is not functioning correctly.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E2",
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E16",
+       "E17",
+       "E18",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "A **malformed message** in the queue (likely missing `recipient_email`) caused the worker to fail repeatedly (E15, E16). The error is consistent across multiple failures (E16), suggesting a systemic issue with how messages are formatted or passed to the worker. The worker was restarted and resumed (E17, E18, E20), but the queue did not clear, indicating the root cause persists in the message structure or data pipeline.",
+      "cause": "malformed_message",
+      "supports": [
+       "E15",
+       "E16",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **notification worker was paused** (E17) and then resumed (E18), which aligns with manual intervention to address the issue. This pause likely occurred due to the worker crashing (E15, E16) and the team attempting to stabilize the system. However, the worker's inability to process messages (E5) and the persistent `KeyError` (E15, E16) suggest the pause was temporary and did not resolve the underlying problem.",
+      "cause": "worker_paused",
+      "supports": [
+       "E17",
+       "E18",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4713,
+   "output_tokens": 633,
+   "milliseconds": 7900
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-10",
+   "repeat": 2,
+   "cause": "unknown",
+   "outcome": "unknown",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-02",
+   "repeat": 2,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-01",
+   "repeat": 2,
+   "cause": "mail_login_refused",
+   "outcome": "unsupported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The log **E10** shows repeated `mail_provider_retry` warnings for specific parcel IDs, indicating that the notification worker is failing to send emails due to repeated retries with the mail provider. This suggests the mail provider is not accepting the login credentials or is temporarily refusing connections. The fact that other metrics (e.g., **E2**, **E4**, **E5**) remain normal and no other errors are present supports this as the root cause rather than a systemic failure.",
+      "cause": "mail_login_refused",
+      "supports": [
+       "E10"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E7",
+       "E8",
+       "E9",
+       "E11"
+      ]
+     },
+     {
+      "explanation": "If the mail provider is down or experiencing issues, the notification worker would repeatedly fail to send emails, triggering retries (as seen in **E10**). While this is less likely than a login refusal, it remains possible if the mail provider is intermittently unavailable. The lack of other systemic failures (e.g., **E2** being normal) makes this a secondary possibility.",
+      "cause": "mail_provider_down",
+      "supports": [
+       "E10"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E7",
+       "E8",
+       "E9",
+       "E11"
+      ]
+     },
+     {
+      "explanation": "A malformed message in the queue could cause the worker to fail repeatedly for specific parcels, as seen in **E10**. However, this would typically result in the worker skipping or failing only that specific message, not repeatedly retrying the same operation. The evidence does not strongly support this as the primary cause, but it cannot be entirely ruled out without deeper inspection of the queue contents.",
+      "cause": "malformed_message",
+      "supports": [
+       "E10"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E7",
+       "E8",
+       "E9",
+       "E11"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 3420,
+   "output_tokens": 498,
+   "milliseconds": 6153
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-05",
+   "repeat": 3,
+   "cause": "malformed_message",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-02",
+   "repeat": 3,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows that the notification worker was explicitly paused at 07:04:58 UTC (E10), which caused the queue to fill up with notifications (E5) and no emails to be sent (E4). The bookings API and worker are both reachable (E1, E2), and bookings continue normally (E3, E9), so the issue is not a failure of those services. The pause is the root cause, as it directly stopped email processing while leaving the system otherwise functional.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E10",
+       "E12"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7",
+       "E8",
+       "E9"
+      ]
+     },
+     {
+      "explanation": "If the notification worker had stopped unexpectedly (E19), the queue would still grow (E5), but there would be no explicit pause log (E10). Since the worker is reachable (E2) and the pause log exists, this is less likely than `worker_paused`. However, if the worker were stopped and then restarted without clearing the pause state, it could also explain the symptoms. The lack of `notification_sent` logs (E13) after the pause supports this, but the explicit pause log (E10) makes this secondary.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E4",
+       "E5",
+       "E12"
+      ],
+      "contradicts": [
+       "E2",
+       "E10"
+      ]
+     },
+     {
+      "explanation": "If the mail provider were down or refusing logins (E11 shows retry attempts), the worker would still attempt to send emails, but the queue would not fill up as quickly or reach 97 messages (E5). The retry logs (E11) are normal background noise and do not indicate a complete failure. Thus, this is unlikely to be the root cause.",
+      "cause": "mail_provider_down",
+      "supports": [
+       "E11"
+      ],
+      "contradicts": [
+       "E4",
+       "E5",
+       "E10"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 3601,
+   "output_tokens": 488,
+   "milliseconds": 6013
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-04",
+   "repeat": 3,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-03",
+   "repeat": 3,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows that the notification worker was explicitly paused at 10:14:30 UTC (E10), which caused the queue to fill up with notifications (E5) and no emails to be sent (E4). The worker's heartbeat logs (E17) show it is still running but not processing messages, and the lack of 'consumption_resumed' logs (E14) confirms it remains paused. This directly explains the sudden drop in emails sent and the accumulation of waiting notifications.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E10",
+       "E17"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7",
+       "E8",
+       "E9"
+      ]
+     },
+     {
+      "explanation": "The logs indicate a historical issue with the worker stopping due to a `KeyError('recipient_email')` (E11, E12), which was resolved 54 minutes ago. While this is unrelated to the current pause, it suggests a potential configuration or data issue in the past that could have led to the worker being paused manually (e.g., as a precautionary measure). However, this is less likely to be the root cause of the current problem.",
+      "cause": "bad_configuration",
+      "supports": [
+       "E11",
+       "E12"
+      ],
+      "contradicts": [
+       "E10",
+       "E14",
+       "E17"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4335,
+   "output_tokens": 495,
+   "milliseconds": 6155
+  },
+  {
+   "configuration": "full",
+   "case": "dev-08",
+   "repeat": 3,
+   "cause": "malformed_message",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence strongly suggests that the **notification worker is repeatedly stopping due to a malformed message in the queue**, causing it to crash and restart. Logs E15 and E16 show repeated `worker_stopped` and `notification_failed` errors with a consistent `KeyError: 'recipient_email'`, indicating a structural issue with the message format. The worker is unable to process messages correctly, leading to delays and restarts. The queue is not emptying (E5), and the worker is frequently restarting (E20), which aligns with this cause.",
+      "cause": "malformed_message",
+      "supports": [
+       "E15",
+       "E16",
+       "E20",
+       "E5",
+       "E19"
+      ],
+      "contradicts": [
+       "E1",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **notification worker was paused and then resumed**, which could have caused temporary disruptions in processing messages. Logs E17 and E18 show `consumption_paused` and `consumption_resumed` events, and the queue grew significantly afterward (E5). While this does not fully explain the malformed message issue, it may have contributed to the worker's instability and the backlog of messages. The worker's repeated restarts (E20) could also be related to this instability.",
+      "cause": "worker_paused",
+      "supports": [
+       "E17",
+       "E18",
+       "E5",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **traffic surge** (unusually high booking rate) is overwhelming the notification system, causing delays in email delivery. Metrics E3 and E4 show a sudden spike in bookings and emails sent per second, while E5 shows a growing queue. However, this alone does not explain the worker crashes (E15, E16) or the malformed message errors. It is likely a secondary factor exacerbating the primary issue (malformed messages).",
+      "cause": "traffic_surge",
+      "supports": [
+       "E3",
+       "E4",
+       "E5",
+       "E6"
+      ],
+      "contradicts": [
+       "E1",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4736,
+   "output_tokens": 608,
+   "milliseconds": 7617
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-09",
+   "repeat": 3,
+   "cause": "unknown",
+   "outcome": "unknown",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-02",
+   "repeat": 3,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-07",
+   "repeat": 3,
+   "cause": "traffic_surge",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-01",
+   "repeat": 3,
+   "cause": "unknown",
+   "outcome": "unknown",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-01",
+   "repeat": 3,
+   "cause": "mail_login_refused",
+   "outcome": "unsupported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The log **E10** shows repeated `mail_provider_retry` warnings for specific parcel IDs, indicating that the notification worker is failing to send emails due to repeated retries with the mail provider. This suggests the mail provider is not accepting the login credentials or is temporarily refusing connections. The fact that other metrics (e.g., **E2**, **E4**, **E5**) remain normal and no other errors are present supports this as the root cause rather than a systemic failure.",
+      "cause": "mail_login_refused",
+      "supports": [
+       "E10"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E7",
+       "E8",
+       "E9",
+       "E11"
+      ]
+     },
+     {
+      "explanation": "If the mail provider is down or experiencing issues, the notification worker would repeatedly fail to send emails, triggering retries (as seen in **E10**). While this is less likely than a login refusal, it remains possible if the mail provider is intermittently unavailable. The lack of other systemic failures (e.g., **E2** being normal) makes this a secondary possibility.",
+      "cause": "mail_provider_down",
+      "supports": [
+       "E10"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E7",
+       "E8",
+       "E9",
+       "E11"
+      ]
+     },
+     {
+      "explanation": "A malformed message in the queue could cause the worker to fail repeatedly for specific parcels, as seen in **E10**. However, this would typically result in the worker skipping or failing only that specific message, not repeatedly retrying the same operation. The evidence does not strongly support this as the primary cause, but it cannot be entirely ruled out without deeper inspection of the queue contents.",
+      "cause": "malformed_message",
+      "supports": [
+       "E10"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E7",
+       "E8",
+       "E9",
+       "E11"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 3420,
+   "output_tokens": 498,
+   "milliseconds": 6164
+  },
+  {
+   "configuration": "full",
+   "case": "dev-07",
+   "repeat": 3,
+   "cause": "traffic_surge",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows a sudden spike in booking rates (E3) and a corresponding surge in notification emails being sent (E4), but with a massive backlog of notifications waiting in the queue (E5). The slowest 5% of emails now take an average of 42.1 seconds to send (E6), compared to the usual 0.238 seconds. This suggests the system is overwhelmed by an unusually high volume of bookings, causing the queue to grow and delays to accumulate. The worker is still reachable (E2) and sending emails (E4, E18), but the queue is filling faster than it can be processed, consistent with a traffic surge.",
+      "cause": "traffic_surge",
+      "supports": [
+       "E3",
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The notification worker is experiencing repeated retries for sending emails (E15), which could indicate a slowdown in the mail provider's ability to handle the volume. While the worker is still running (E2, E16), the delays in sending emails (E6) and the backlog (E5) suggest the mail provider may be struggling to keep up with the increased load, even if it is not entirely down. This is less likely than a traffic surge but could contribute to the delays.",
+      "cause": "mail_provider_down",
+      "supports": [
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E18"
+      ],
+      "contradicts": [
+       "E2",
+       "E17"
+      ]
+     },
+     {
+      "explanation": "The logs show that the notification worker was restarted around 10:05 UTC (E10, E11, E16), which could indicate a manual or automatic restart due to an issue. If the worker was stopped or restarted improperly, it might have caused a temporary slowdown or misconfiguration, leading to the current backlog. However, the worker is currently reachable and processing emails, so this is less likely to be the root cause than the traffic surge.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E10",
+       "E11",
+       "E16"
+      ],
+      "contradicts": [
+       "E2",
+       "E4",
+       "E17",
+       "E18"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4086,
+   "output_tokens": 566,
+   "milliseconds": 7012
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-06",
+   "repeat": 3,
+   "cause": "malformed_message",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-10",
+   "repeat": 3,
+   "cause": "worker_stopped",
+   "outcome": "unsupported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows that the notification worker stopped due to a `KeyError('recipient_email')` (E12, E13), which caused it to crash and halt processing. The logs indicate the worker was stopped at 07:32:04 UTC (E12) and has not restarted automatically. The absence of `worker_started` logs (E11) and the fact that the worker is currently reachable (E2) but not processing messages (no `unfinished_messages_requeued` logs since the crash, E10) confirms it is not running. This is the root cause of the earlier email unreliability, as the worker is responsible for sending notifications.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E10",
+       "E11",
+       "E12",
+       "E13"
+      ],
+      "contradicts": [
+       "E2",
+       "E5",
+       "E6",
+       "E17",
+       "E18"
+      ]
+     },
+     {
+      "explanation": "The `KeyError('recipient_email')` (E12, E13) suggests a malformed message in the queue, where the `recipient_email` field was missing or invalid. This could be due to a bug in the API or a corrupted message. However, since the worker stopped and did not restart, this is more likely a symptom of the root cause (`worker_stopped`) rather than the root cause itself. The absence of recent `notification_failed` logs (E13) also suggests this issue has been resolved or is no longer active.",
+      "cause": "malformed_message",
+      "supports": [
+       "E12",
+       "E13"
+      ],
+      "contradicts": [
+       "E5",
+       "E17",
+       "E18"
+      ]
+     },
+     {
+      "explanation": "The logs show that the worker was paused and then resumed earlier (E15, E16), but this activity stopped at 07:25:42 UTC. While this could indicate a temporary issue, the current state (worker stopped, E12) suggests this is unrelated to the ongoing problem. The pause/resume events are historical and do not explain the current lack of worker activity.",
+      "cause": "worker_paused",
+      "supports": [
+       "E15",
+       "E16"
+      ],
+      "contradicts": [
+       "E2",
+       "E17",
+       "E18"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4302,
+   "output_tokens": 540,
+   "milliseconds": 6749
+  },
+  {
+   "configuration": "full",
+   "case": "dev-05",
+   "repeat": 3,
+   "cause": "bad_release",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The **notification worker** is failing to process messages due to a **KeyError('recipient_email')** in the code, causing it to repeatedly stop (as seen in logs E15 and E16). This error suggests a bug in the worker's logic where it cannot access the `recipient_email` field in the message payload, leading to crashes and preventing email delivery. The worker is restarting (E18) but failing again immediately (E15), which explains why notifications are not being sent (E4) and the queue is growing (E5).",
+      "cause": "bad_release",
+      "supports": [
+       "E2",
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E16",
+       "E17",
+       "E18"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **malformed message** in the queue (evidenced by repeated `KeyError('recipient_email')` in E15 and E16) is causing the worker to fail and stop processing. The worker logs (E15, E16) show it cannot handle messages lacking the `recipient_email` field, leading to crashes and a halt in email delivery. This is supported by the queue growing (E5) and the worker being unreachable (E2) while the API remains functional (E1).",
+      "cause": "malformed_message",
+      "supports": [
+       "E2",
+       "E4",
+       "E5",
+       "E15",
+       "E16",
+       "E17"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **worker_stopped** state (E2, E15) is directly tied to the repeated crashes due to the `KeyError('recipient_email')` (E15, E16). The worker is unable to restart successfully because the underlying issue persists, causing it to remain down and unable to process the queue (E5). This is the immediate symptom of the deeper bug (bad_release or malformed_message), but it is a distinct cause in the list.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E2",
+       "E4",
+       "E5",
+       "E15",
+       "E16",
+       "E17",
+       "E18"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4565,
+   "output_tokens": 660,
+   "milliseconds": 8240
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-08",
+   "repeat": 3,
+   "cause": "traffic_surge",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-06",
+   "repeat": 3,
+   "cause": "worker_stopped",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The **notification worker stopped unexpectedly** due to a `KeyError('recipient_email')` in the notifier code (E15, E16). This error caused the worker to crash repeatedly, preventing it from processing the queue. The worker was then restarted (E20), but the queue remained backed up (E5), and the worker was paused and resumed (E17, E18), indicating manual intervention. The absence of emails being sent (E4) and the growing queue (E5) confirm the worker is not functioning correctly.",
+      "cause": "worker_stopped",
+      "supports": [
+       "E2",
+       "E4",
+       "E5",
+       "E6",
+       "E15",
+       "E16",
+       "E17",
+       "E18",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "A **malformed message** in the queue (likely missing `recipient_email`) caused the worker to fail repeatedly (E15, E16). The error is consistent across multiple failures (E16), suggesting a systemic issue with how messages are formatted or passed to the worker. The worker was restarted and resumed (E17, E18, E20), but the queue did not clear, indicating the root cause persists in the message structure or data pipeline.",
+      "cause": "malformed_message",
+      "supports": [
+       "E15",
+       "E16",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     },
+     {
+      "explanation": "The **notification worker was paused** (E17) and then resumed (E18), which aligns with manual intervention to address the issue. This pause likely occurred due to the worker crashing (E15, E16) and the team attempting to stabilize the system. However, the worker's inability to process messages (E5) and the persistent `KeyError` (E15, E16) suggest the pause was temporary and did not resolve the underlying problem.",
+      "cause": "worker_paused",
+      "supports": [
+       "E17",
+       "E18",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E3",
+       "E7",
+       "E8",
+       "E9",
+       "E10",
+       "E11",
+       "E12",
+       "E13",
+       "E14"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4713,
+   "output_tokens": 633,
+   "milliseconds": 7978
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-03",
+   "repeat": 3,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-09",
+   "repeat": 3,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": false,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence strongly suggests that the notification worker was **paused** for a short period (around 2 minutes), causing a backlog of notifications to accumulate in the queue. The logs show a `consumption_paused` event at **07:04:58 UTC** and a `consumption_resumed` event at **07:06:43 UTC**, coinciding with the unusual spike in notifications waiting in the queue (E5) and the sudden burst of emails sent afterward (E4). The queue cleared shortly after the worker resumed, and the delay for the slowest 5% of emails (E6) spiked during this period, confirming the bottleneck. The API and worker reachability metrics (E1, E2) remained normal, ruling out service outages.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E6",
+       "E10",
+       "E11"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E7",
+       "E8"
+      ]
+     },
+     {
+      "explanation": "The sudden pause in the notification worker could have been triggered by an **external intervention** (e.g., manual pause or an automated safety mechanism). The runbooks (E17, E18) mention pausing the worker before resuming, implying that someone or something intentionally stopped it. While the evidence does not explicitly state the reason for the pause, the logs (E10, E11) confirm the worker was paused and later resumed, which aligns with this cause. The lack of errors in other metrics (e.g., API reachability, database issues) supports that this was an isolated action rather than a systemic failure.",
+      "cause": "unknown",
+      "supports": [
+       "E10",
+       "E11",
+       "E15",
+       "E17",
+       "E18"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7",
+       "E8"
+      ]
+     },
+     {
+      "explanation": "The evidence does not support a **worker slowdown** (e.g., due to high load or memory issues), as the worker resumed normally after the pause. However, if the worker had been **slow** before the pause, it could have triggered an automated pause (e.g., due to performance degradation). The spike in `mail_provider_retry` logs (E12) suggests occasional delays in email delivery, but these are not severe enough to explain the full pause. The worker's heartbeat logs (E13) and normal reachability (E2) also rule out prolonged slowdowns or crashes.",
+      "cause": "worker_slow",
+      "supports": [
+       "E12"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E10",
+       "E11",
+       "E13"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 3673,
+   "output_tokens": 634,
+   "milliseconds": 7829
+  },
+  {
+   "configuration": "rules",
+   "case": "dev-10",
+   "repeat": 3,
+   "cause": "unknown",
+   "outcome": "unknown",
+   "right": true,
+   "misses": 0,
+   "answer": null,
+   "refused": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "milliseconds": 0
+  },
+  {
+   "configuration": "full",
+   "case": "dev-04",
+   "repeat": 3,
+   "cause": "worker_paused",
+   "outcome": "supported",
+   "right": true,
+   "misses": 0,
+   "answer": {
+    "causes": [
+     {
+      "explanation": "The evidence shows a cyclical pattern of the notification worker pausing and resuming, which directly correlates with the intermittent stopping and starting of confirmation emails. The logs (E10, E11) indicate repeated 'consumption_paused' and 'consumption_resumed' events, suggesting the worker is intentionally paused and then resumed. This behavior aligns with the symptoms described in the report, where emails stop and then resume intermittently. The worker is reachable (E2), but it is not actively processing messages due to being paused.",
+      "cause": "worker_paused",
+      "supports": [
+       "E4",
+       "E5",
+       "E10",
+       "E11",
+       "E17"
+      ],
+      "contradicts": [
+       "E2",
+       "E7",
+       "E8"
+      ]
+     },
+     {
+      "explanation": "The repeated pausing and resuming of the worker (E10, E11) could indicate an automated or manual intervention, possibly due to a misconfiguration or an automated system reacting to a perceived issue (e.g., mail provider throttling or queue backlog). While the evidence does not explicitly point to a configuration issue, the cyclical nature of the problem suggests a recurring intervention rather than a one-time failure. This is less likely than the primary cause but remains plausible given the logs.",
+      "cause": "bad_configuration",
+      "supports": [
+       "E10",
+       "E11",
+       "E19",
+       "E20"
+      ],
+      "contradicts": [
+       "E1",
+       "E2",
+       "E3",
+       "E7"
+      ]
+     }
+    ]
+   },
+   "refused": [],
+   "input_tokens": 4327,
+   "output_tokens": 527,
+   "milliseconds": 6586
+  }
+ ]
+}
