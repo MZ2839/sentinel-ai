@@ -21,6 +21,7 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Investigations that run in the background and keep numbered evidence that cannot be changed | Working |
 | AI diagnosis by a local model, with citations that are checked and weak answers given to a person | Working. **Not yet reliable**: see [the results](#results-so-far). |
 | Repairs that need a person's approval and are judged by measurements | Working for one repair, resuming a paused worker |
+| A written report of each incident, made from stored records and without AI | Working |
 | Evaluation against baselines, with confidence intervals | Working on [ten development cases](evals/README.md). Ten more are kept aside and not recorded yet. |
 | Web interface | Planned |
 
@@ -84,6 +85,7 @@ In each fault customers see late emails and the queue grows. The investigator ha
 | The model picks a cause from a list and cites evidence. Ordinary code checks the citations and decides whether they are enough. | [diagnosis.py](backend/src/sentinel/investigations/diagnosis.py) |
 | An approval covers one exact request by its hash, and everything is checked again just before the repair | [remediation/service.py](backend/src/sentinel/remediation/service.py) |
 | Only measurements can show that a repair worked, never the model or the repair's own reply | [checks.py](backend/src/sentinel/remediation/checks.py) |
+| The incident report says whether a measurement or only a person called it resolved, and hostile text cannot add a link to it | [render.py](backend/src/sentinel/reports/render.py) |
 | No component can use the Docker socket, including log collection | [compose.demo.yaml](compose.demo.yaml) |
 
 ## Results so far
@@ -132,7 +134,7 @@ The guides to [the diagnosis](docs/learning/phase-3-diagnosis.md) and [the repai
 
 | Suite | Tests | Runs in CI |
 |---|---|---|
-| Platform, unit and PostgreSQL integration | 453 | Yes |
+| Platform, unit and PostgreSQL integration | 592 | Yes |
 | Simulated company, unit | 37 | Yes |
 | Live faults and the first repair, in the running stack | 7 | No, they take about 4 minutes and run locally |
 
@@ -242,4 +244,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-3-investigations.md](docs/learning/phase-3-investigations.md): guided tour of the worker and stored evidence
 - [docs/learning/phase-3-diagnosis.md](docs/learning/phase-3-diagnosis.md): guided tour of the AI diagnosis and its checks
 - [docs/learning/phase-3-repairs.md](docs/learning/phase-3-repairs.md): guided tour of approval, repair and measurement
+- [docs/learning/phase-3-report.md](docs/learning/phase-3-report.md): guided tour of the written incident report
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief

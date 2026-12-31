@@ -104,10 +104,11 @@ sequenceDiagram
     W->>DB: Recheck approval, hash and expiry
     W->>C: Resume worker
     W->>T: Measure queue depth over time
-    W->>DB: Record verification and report
+    W->>DB: Record verification
+    Op->>API: Read the written report
 ```
 
-**Built so far** is the shortest path through this diagram: collect everything in the catalogue, save it, ask the model once, check the answer. If there is a permitted repair for the cause, it waits for approval. The written report at the end of the diagram is not built. The model does not classify, plan or ask for more evidence yet, so LangGraph is not used. It arrives if a second round of evidence proves worthwhile.
+**Built so far** is the shortest path through this diagram: collect everything in the catalogue, save it, ask the model once, check the answer. If there is a permitted repair for the cause, it waits for approval. The written report is made from the stored records whenever someone reads it. The model does not classify, plan or ask for more evidence yet, so LangGraph is not used. It arrives if a second round of evidence proves worthwhile.
 
 **Limits.** These starting values will be tuned from measurements. Reaching any of them ends the investigation as inconclusive and escalates it.
 
@@ -143,7 +144,7 @@ The brief lists nine possible agents. None needs to be an autonomous agent.
 | Root cause analysis | Structured call that ranks causes from a fixed list with citations | Yes, the central step |
 | Remediation planning | A fixed table from cause to action. The model was to choose, but it has already chosen the cause. | No |
 | Verification | Measured conditions for each action | **Never** |
-| Report | Template filled from stored records, with a short written summary | Summary only |
+| Report | Template filled from stored records. A short summary by a model was planned and left out, because nothing could check it. | No |
 
 Causes come from a list of about 20, far more than the faults that exist, plus `unknown`. This lets code score accuracy exactly. It also makes the task easier than open-ended diagnosis, which must be stated with the results.
 

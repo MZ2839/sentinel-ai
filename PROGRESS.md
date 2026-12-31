@@ -1,7 +1,7 @@
 # Progress
 
 **Last updated:** 30 December 2026
-**Current phase:** Phase 8a, evaluation. The runner, the scorer and two baselines are built on the branch `evaluation`. On the ten development cases, simple rules got 10 right and the full version 5. After changes to the evidence and to the checks, the full version gets 7. The held-out cases are not recorded. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
+**Current phase:** Phase 8a, evaluation. The runner, the scorer and two baselines are built on the branch `evaluation`. On the ten development cases, simple rules got 10 right and the full version 5. After changes to the evidence and to the checks, the full version gets 7. The held-out cases are not recorded. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery. The written incident report is built on the branch `incident-report` and not merged. The diagnosis can still be wrong.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -30,7 +30,7 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 
 | Condition | State |
 |---|---|
-| 1. Works five times in a row from a clean start with a real local model | **Partly met.** Five of five were diagnosed, repaired and resolved on 29 December 2026. The plan's description also ends with a written report, which is not built. |
+| 1. Works five times in a row from a clean start with a real local model | **Partly met.** Five of five were diagnosed, repaired and resolved on 29 December 2026. The plan's description also ends with a written report. That is built since 31 December 2026 and was not part of those five runs, so they have to be repeated with it. |
 | 2. Every claim in the diagnosis links to stored evidence | Met for each cause: an answer that cites nothing, or something that does not exist, is refused. Nothing checks that the wording of an explanation agrees with what it cites. |
 | 3. Execution without a valid approval is refused by the backend | Tested |
 | 4. Not resolved if the worker is resumed but the queue does not drain | Tested, and seen live |
@@ -45,6 +45,7 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 3c. Evidence stored with each investigation | Merged. Tested in real containers with a healthy system and with all three faults live. See [the guide](docs/learning/phase-3-investigations.md). |
 | 4. AI diagnosis with checked citations | Merged. **Not reliable**: 1 of 3 different live faults, and misled by traces of an earlier fault. See [the guide](docs/learning/phase-3-diagnosis.md). |
 | 5. Approval, action and measured verification | Merged. Tested live. See [the guide](docs/learning/phase-3-repairs.md). |
+| 6. Written incident report | Implemented and tested with a database. Not merged, and not yet tried in the running stack. See [the guide](docs/learning/phase-3-report.md). |
 
 ## Phase 8a acceptance criteria
 
@@ -61,6 +62,13 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 4. Runner, scorer and baselines | Implemented and tested. Not merged. See [the guide](docs/learning/phase-8-evaluation.md). |
 
 ## Test results
+
+31 December 2026, the written incident report:
+
+- 592 platform tests passed: 434 unit and 158 integration. Ruff and Pyright (strict): no errors.
+- 16 parts of the report code were broken one at a time in a copy. The tests noticed 15. Counting accepted answers as refused was missed, a test was changed, and then all 16 were noticed.
+- Reports were written for the five incidents in the development database, read only. None of those was resolved. The one that was read in full had a wrong diagnosis, and it is quoted with the warning that "supported" does not mean right.
+- Not tried yet: the report at the end of a live repair, through the running API.
 
 31 December 2026, a second reading of the answers, before any held-out case was scored:
 
@@ -234,7 +242,7 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 3. Record the held-out cases on a night when the computer can stay awake. They are not scored until the diagnosis is final.
 4. Be careful with more tuning: five versions have been compared on the same ten cases, so small gains may be luck.
 5. Decide what the model is for. Rules could answer first, with the model for what they do not know. That can only be judged on faults that the rules were not written for, which arrive with the next three faults.
-6. Build the written incident report, which completes the MVP. Everything that it needs is already stored.
+6. Repeat the five live runs of a paused worker and read the report at the end of each. This completes the MVP.
 
 ## Decisions
 
@@ -274,7 +282,8 @@ Changed during Phase 3:
 - A supported diagnosis without a permitted repair is escalated, as the architecture said. Until step 5 it stayed in Investigating.
 - `remediation_requests` has no hash column. The hash is worked out from the row each time, so it cannot disagree with it. The approval keeps its own copy.
 - An execution can also end as `refused` or `unknown`, and a repair that changed nothing is not verified.
-- The written incident report is not built. The records it needs are all stored.
+- The written incident report contains no summary by a model. The architecture had one. Nothing could check its sentences, and the first section already says how the incident ended.
+- The report is not stored. It is written again each time from records that cannot be edited.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
 Changed during Phase 8a:
