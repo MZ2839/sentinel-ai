@@ -77,13 +77,53 @@ def test_a_good_answer_has_no_problems() -> None:
         (answer(proposal(explanation="As E77 shows.")), "no evidence called E77"),
         (answer(proposal(contradicts=["E3"])), "E3 cannot support and contradict"),
         (answer(proposal(supports=[])), "Nothing is listed in support of worker_paused"),
-        (answer(proposal(), proposal()), "same cause twice"),
         (answer(proposal(explanation=" ")), "explanation needs"),
         (answer(proposal(explanation="x" * (MAX_EXPLANATION_LENGTH + 1))), "explanation needs"),
     ],
 )
 def test_a_bad_answer_is_refused_with_a_reason(text: str, problem: str) -> None:
     assert problem in problems(text)
+
+
+STOPPED = {"cause": "worker_stopped", "supports": ["E1"]}
+
+
+@pytest.mark.parametrize(
+    ("extras", "kept"),
+    [
+        ([proposal()], []),  # the leading cause again
+        ([proposal(cause="worker_slow", supports=[])], []),
+        ([proposal(cause="worker_slow", supports=[]), proposal(**STOPPED)], ["worker_stopped"]),
+        ([proposal(**STOPPED), proposal(**STOPPED)], ["worker_stopped"]),
+        ([proposal(cause="unknown", supports=[])], ["unknown"]),  # needs no support
+    ],
+)
+def test_a_weak_extra_is_dropped_and_the_rest_is_kept(
+    extras: list[dict[str, Any]], kept: list[str]
+) -> None:
+    found, problems = check(ModelReply(answer(proposal(), *extras), True, 0, 0), ITEMS)
+    assert problems == []
+    assert found is not None
+    assert [cause.cause for cause in found.causes] == ["worker_paused", *kept]
+
+
+@pytest.mark.parametrize(
+    ("proposals", "problem"),
+    [
+        # A better second cause does not rescue a leading one without evidence.
+        ([proposal(supports=[]), proposal(**STOPPED)], "in support of worker_paused"),
+        ([proposal(supports=[]), proposal()], "in support of worker_paused"),
+        # Invented evidence is refused wherever it is, even in an extra that would be dropped.
+        ([proposal(), proposal(supports=["E99"])], "no evidence called E99"),
+        ([proposal(), proposal(explanation="As E88 shows.")], "no evidence called E88"),
+        ([proposal(), proposal(**STOPPED, contradicts=["E1"])], "E1 cannot support and contradict"),
+        ([proposal(), proposal(**STOPPED, explanation=" ")], "explanation needs"),
+    ],
+)
+def test_dropping_extras_does_not_excuse_anything_else(
+    proposals: list[dict[str, Any]], problem: str
+) -> None:
+    assert problem in problems(answer(*proposals))
 
 
 def test_an_answer_that_was_cut_off_is_refused_even_if_it_can_be_read() -> None:

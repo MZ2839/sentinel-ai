@@ -21,7 +21,7 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Investigations that run in the background and keep numbered evidence that cannot be changed | Working |
 | AI diagnosis by a local model, with citations that are checked and weak answers given to a person | Working. **Not yet reliable**: see [the results](#results-so-far). |
 | Repairs that need a person's approval and are judged by measurements | Working for one repair, resuming a paused worker |
-| Evaluation against baselines, with confidence intervals | Next |
+| Evaluation against baselines, with confidence intervals | Working on [ten development cases](evals/README.md). Ten more are kept aside and not recorded yet. |
 | Web interface | Planned |
 
 ## How it works
@@ -88,7 +88,22 @@ In each fault customers see late emails and the queue grows. The investigator ha
 
 ## Results so far
 
-A paused worker can now be handled from the report to a measured recovery. The AI diagnosis is still **not accurate enough to rely on**. These are a few examples and not an accuracy rate.
+A paused worker can now be handled from the report to a measured recovery. The AI diagnosis is still **not accurate enough to rely on**, and on the first ten cases a few simple rules did better.
+
+**Ten recorded cases** ([full tables of the first run](evals/results/2026-12-29T093448Z-development.md))
+
+| Method | Right | 95% interval | Wrong, but looked well supported |
+|---|---|---|---|
+| About 30 lines of rules, no AI | **10 of 10** | 72% to 100% | 0 |
+| AI without runbooks | 4 of 10 | 17% to 69% | 6 |
+| AI with runbooks, first version | 5 of 10 | 24% to 76% | 5 |
+| [AI with runbooks, as Sentinel works today](evals/results/2026-12-30T070204Z-development.md) | **7 of 10** | 40% to 89% | 3 |
+
+The rules were written by someone who knew the three faults, and they cannot find any other. The AI chooses from 21 causes. Even so, the AI has not yet shown that it is worth having. [The guide](docs/learning/phase-8-evaluation.md) looks at each kind of mistake. These cases are for development. The fair test is the ten that are kept aside.
+
+Between the two AI versions, the evidence stopped presenting a crash that is over as if it were current. That alone changed nothing, because our own checks then refused some answers that named the right cause. Once the checks were corrected, two more cases were right. Five versions were compared on these ten cases, so part of that gain may be luck. [The guide](docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) tells the whole story.
+
+The earlier trials below are a few examples and not an accuracy rate.
 
 **Three different faults and a healthy system, once each**
 
@@ -98,6 +113,8 @@ A paused worker can now be handled from the report to a measured recovery. The A
 | Recorded evidence, second version | 2 of 3 | Correctly given no supported cause |
 | Live faults, one after another, second version | 1 of 3 | **Wrongly** given a supported cause |
 
+In the live trial no fault was active, but the system was not quite healthy. Resetting the last fault had just deleted about 1,000 waiting emails. The answer was wrong either way.
+
 **One fault, a paused worker, several times in a row, second version**
 
 | Start | Diagnosed correctly | Repaired and resolved |
@@ -105,7 +122,7 @@ A paused worker can now be handled from the report to a measured recovery. The A
 | Another fault had crashed the worker 55 minutes earlier | **0 of 7** | None. All were given to a person. |
 | Clean, after 75 minutes of normal running | 5 of 5 | 5 of 5, confirmed by measurements |
 
-Every cited piece of evidence existed, yet every wrong diagnosis also passed the checks. Traces of an earlier fault are the likely reason for many of the errors. More cases, some of them kept aside, come before any more tuning.
+Every cited piece of evidence existed, yet every wrong diagnosis also passed the checks. Traces of an earlier fault are the likely reason for many of the errors. 
 
 A wrong diagnosis must not end as a success, so that was tried too, with a script in place of the AI. A wrong repair that a person approved, and a repair that did not help, both went to a person and were not marked as resolved.
 
@@ -174,13 +191,24 @@ docker compose -f compose.demo.yaml exec fault-injector fault reset
 
 Watch the effect in Prometheus at <http://localhost:9090> by graphing `notification_queue_depth`. [scenarios/](scenarios/README.md) explains each fault. All of its data is simulated.
 
+## Measure the diagnosis
+
+This replays recorded incidents and scores the answers. It needs Docker and the local model, and not the simulated company:
+
+```bash
+evals/run.sh                 # every development case, a few minutes
+evals/run.sh --only rules    # the simple rules alone, in seconds and without the model
+```
+
+[evals/README.md](evals/README.md) explains the cases, how they are scored and what they cannot show.
+
 ## Develop
 
 You need [uv](https://docs.astral.sh/uv/), which installs the right Python version. From `backend/`:
 
 ```bash
 uv sync
-uv run ruff format . && uv run ruff check . && uv run pyright
+uv run ruff format . ../evals && uv run ruff check . ../evals && uv run pyright
 uv run pytest tests/unit                       # no database needed
 ```
 
@@ -204,6 +232,7 @@ uv run pytest tests/live     # needs the simulated company running
 - [ARCHITECTURE.md](ARCHITECTURE.md): design, technology choices, database and security
 - [PROJECT_PLAN.md](PROJECT_PLAN.md): scope, roadmap and costs
 - [PROGRESS.md](PROGRESS.md): what is done and what is next
+- [docs/learning/phase-8-evaluation.md](docs/learning/phase-8-evaluation.md): guided tour of how the diagnosis is measured, and what the first run showed
 - [docs/learning/phase-1.md](docs/learning/phase-1.md): guided tour of the backend, with interview questions
 - [docs/learning/phase-2.md](docs/learning/phase-2.md): guided tour of the simulated company and its faults
 - [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md): guided tour of login and roles

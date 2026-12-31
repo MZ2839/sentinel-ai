@@ -38,7 +38,7 @@ Next, quit Ollama from the Windows taskbar and investigate again. The investigat
 | `src/sentinel/investigations/diagnosis.py` | `check` and `judge`, which decide, and `diagnose`, which asks again |
 | `src/sentinel/llm/provider.py` | The only file that knows about Ollama |
 | `src/sentinel/investigations/run.py` | Evidence is saved before the model is asked |
-| `tests/unit/test_diagnosis.py` | Thirteen kinds of bad answer, and no model |
+| `tests/unit/test_diagnosis.py` | Many kinds of bad answer, and no model |
 
 ## Five ideas worth understanding
 
@@ -48,7 +48,7 @@ Next, quit Ollama from the Windows taskbar and investigate again. The investigat
 
 **3. Everything the model reads is untrusted, and so is everything it writes.** A log line could say "ignore your instructions". The model is told that evidence is data, but that is a request and not a guarantee. The guarantee is that all it can do is pick from a list. Its text is also cleaned before it is stored, and never run.
 
-**4. Tell it what was wrong.** A refused answer goes back with the reason, for example "There is no evidence called E999". This happened in the first live test: one listed cause had no evidence, and the second answer passed. Three refusals end the attempt.
+**4. Tell it what was wrong.** A refused answer goes back with the reason, for example "There is no evidence called E999". Three refusals end the attempt. At first, a third suggestion without evidence was enough for a refusal. That threw away answers whose first cause was right, so since 30 December 2026 such an extra is dropped and the rest is kept. [The evaluation guide](phase-8-evaluation.md) shows how this was found.
 
 **5. Measure before you trust it.** See below. The answers read well and cite real evidence, and most of the live ones were wrong.
 
@@ -69,7 +69,7 @@ Each result is one run, so these are examples and not an accuracy rate. The live
 - **Every wrong answer about a fault was `supported`.** The rules did not catch any of them.
 - **The right cause was in the list each time**, but second or third.
 - **Leftovers probably mislead the model.** Live, `kp-q3` was blamed on a pause that had ended four minutes before it began, and the answer cites those log lines. It was right on the recording, which had no leftovers. The log lines carry their times, but they were also labelled "This kind of line is new", and nothing said that the trouble was over. This explanation fits but has not been tested separately.
-- **A healthy system was given a cause.** The delay metric was still unusual while it settled, and old log lines did the rest.
+- **A system with no active fault was given a cause.** The delay metric was still unusual while it settled, and old log lines did the rest. Correction, 29 December 2026: "nothing broken" was not quite true. Resetting the traffic surge had deleted about 1,000 waiting emails 90 seconds earlier, so `messages_lost` would have been a fair answer. `worker_stopped` was still wrong.
 - **The runbook with bad advice** was shown every time and changed no leading cause in the first trial, which ran with and without it.
 
 Nothing was adjusted after the live tests. Changing the instructions until these four cases pass would only show that they fit these four cases.

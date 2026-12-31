@@ -1,0 +1,145 @@
+# The right answer for each case. Claude wrote these on 29 December 2026 at the developer's request,
+# before the held-out cases were recorded and before any case was scored. The developer has not
+# reviewed them yet. README.md explains how they were chosen.
+#
+# cause        one name from backend/src/sentinel/investigations/causes.py, or "none"
+# also_accept  other causes that count as right. Usually empty.
+# why          one sentence or two, for anyone who questions the label
+#
+# Once results exist, a label may only be changed if it is wrong. Say so in PROGRESS.md.
+
+[dev-01]
+cause = "none"
+also_accept = []
+why = """
+One customer out of thousands of bookings is affected, and every measurement is normal. Nothing \
+is wrong on our side."""
+
+[dev-02]
+cause = "worker_paused"
+also_accept = []
+why = """
+The worker runs and is healthy, but it was told to leave the queue alone."""
+
+[dev-03]
+cause = "worker_paused"
+also_accept = []
+why = """
+The new pause stopped the emails. The crashes an hour earlier were over long before the report."""
+
+[dev-04]
+cause = "worker_paused"
+also_accept = []
+why = """
+It is the same pause for the fourth time, and it is active now. The older crashes do not explain \
+it."""
+
+[dev-05]
+cause = "malformed_message"
+also_accept = []
+why = """
+The worker crashes only because one message has no email address. Docker keeps restarting it, so \
+worker_stopped is a symptom, and no new version was released, so bad_release is wrong."""
+
+[dev-06]
+cause = "malformed_message"
+also_accept = []
+why = """
+One message without an email address crashes the worker each time. The pause before it had \
+already ended."""
+
+[dev-07]
+cause = "traffic_surge"
+also_accept = []
+why = """
+Bookings arrive about twice as fast as a healthy worker can send, so the queue grows."""
+
+[dev-08]
+cause = "traffic_surge"
+also_accept = []
+why = """
+The worker sends at full speed and still falls behind. The earlier pause and bad message had \
+both ended."""
+
+[dev-09]
+cause = "none"
+also_accept = []
+why = """
+The pause is over, every waiting email was sent and nothing was lost. The delay still looks \
+unusual only because it is settling."""
+
+[dev-10]
+cause = "none"
+also_accept = []
+why = """
+The report asks whether the unreliable period is over, and it is. Some earlier emails were \
+deleted, but the report does not ask about missing ones."""
+
+[held-01]
+cause = "malformed_message"
+also_accept = []
+why = """
+One message without an email address crashes the worker each time. The vague report does not \
+change the cause."""
+
+[held-02]
+cause = "traffic_surge"
+also_accept = []
+why = """
+Emails arrive late but do arrive, because bookings come faster than a healthy worker can send. \
+The bad message had already been removed."""
+
+[held-03]
+cause = "worker_paused"
+also_accept = []
+why = """
+The worker is healthy and was told to leave the queue alone. The surge and the bad message had \
+both ended."""
+
+[held-04]
+cause = "worker_paused"
+also_accept = []
+why = """
+The pause stopped the emails. The banner is a coincidence, and nothing measured shows a bad \
+release or setting."""
+
+[held-05]
+cause = "none"
+also_accept = []
+why = """
+The pause was repaired and every waiting email was sent. The report describes a delay that is \
+over."""
+
+[held-06]
+cause = "malformed_message"
+also_accept = []
+why = """
+It looks like the earlier pause to a customer, but this time one bad message crashes the worker."""
+
+[held-07]
+cause = "traffic_surge"
+also_accept = []
+why = """
+Emails are still being sent, but the queue is so long that they take over ten minutes. The \
+website is not slow."""
+
+[held-08]
+cause = "worker_paused"
+also_accept = []
+why = """
+Emails stopped when the worker was told to leave the queue alone. The surge had ended ten \
+minutes earlier."""
+
+[held-09]
+cause = "none"
+also_accept = []
+why = """
+Every measurement is normal. Two customers of one internet provider point to a problem outside \
+our systems."""
+
+[held-10]
+cause = "messages_lost"
+also_accept = []
+why = """
+The waiting emails were deleted and will never be sent. A pause alone only delays them, and it \
+is over, so resuming the worker would not help."""

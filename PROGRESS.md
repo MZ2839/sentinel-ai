@@ -1,7 +1,7 @@
 # Progress
 
-**Last updated:** 29 December 2026
-**Current phase:** Phase 3, the first complete investigation. Steps 1 to 4 are merged. Step 5, approval and repair, is built and tested on the branch `approved-repairs`. A paused worker is now handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
+**Last updated:** 30 December 2026
+**Current phase:** Phase 8a, evaluation. The runner, the scorer and two baselines are built on the branch `evaluation`. On the ten development cases, simple rules got 10 right and the full version 5. After changes to the evidence and to the checks, the full version gets 7. The held-out cases are not recorded. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery, but the written incident report is not built, and the diagnosis can still be wrong.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -44,9 +44,58 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 3b. Runbooks, and search over them | Merged. See [the guide](docs/learning/phase-3-runbooks.md). |
 | 3c. Evidence stored with each investigation | Merged. Tested in real containers with a healthy system and with all three faults live. See [the guide](docs/learning/phase-3-investigations.md). |
 | 4. AI diagnosis with checked citations | Merged. **Not reliable**: 1 of 3 different live faults, and misled by traces of an earlier fault. See [the guide](docs/learning/phase-3-diagnosis.md). |
-| 5. Approval, action and measured verification | Implemented, and tested live. Not merged. See [the guide](docs/learning/phase-3-repairs.md). |
+| 5. Approval, action and measured verification | Merged. Tested live. See [the guide](docs/learning/phase-3-repairs.md). |
+
+## Phase 8a acceptance criteria
+
+| Criterion | State |
+|---|---|
+| One command runs all cases from recorded evidence and writes a results file with the configuration used | **Partly met.** It works for the ten development cases. The ten held-out cases have no recordings yet. |
+| A no-retrieval baseline and a rules-only baseline have been run | Met on the development cases |
+
+| Step | State |
+|---|---|
+| 1. Twenty cases, half of them kept aside | Written. See [evals/README.md](evals/README.md). |
+| 2. The right answer for each case | Written by Claude at the developer's request, before any scoring. Not reviewed by the developer. |
+| 3. Recordings | Development: done. Held out: not made. They need 6 hours 51 minutes, unattended. |
+| 4. Runner, scorer and baselines | Implemented and tested. Not merged. See [the guide](docs/learning/phase-8-evaluation.md). |
 
 ## Test results
+
+30 December 2026, a change to the checks, scored on the development cases:
+
+- A second or third suggestion that repeats a cause or has nothing in support is dropped, and no longer refuses the whole answer. The leading cause must still pass every check, and invented evidence anywhere is still refused.
+- **6 of 10 with evidence changes A and B, and 7 of 10 with A alone.** Single answers: 18 and 22 of 30. Nothing was refused in either. The prediction, written first, was 6 for both. [A and B](evals/results/2026-12-30T065815Z-development.md), [A](evals/results/2026-12-30T070204Z-development.md).
+- All three paused workers are right in every repeat. Still wrong with A alone: one of the two bad messages, the surge after other faults, and the pause that is over. All three are `supported`.
+- Change B shows no benefit. Over both rounds, the bad-message cases were right in 5 of 12 answers with A alone and in none of 12 with A and B. That is a hint and not a proof. **It was removed.** The code is now identical to the version that scored 7, so it was not scored again.
+- The rules still get 10 of 10, and the full version has not been right on any case that they got wrong.
+- 554 platform tests passed after the removal: 399 unit and 155 integration. Ruff and Pyright (strict): no errors. Eight parts of the check were broken one at a time in a copy, and the tests noticed all eight.
+
+30 December 2026, two changes to the evidence, scored on the development cases:
+
+- **No improvement: 5 of 10 before, 5 with change A and 5 with changes A and B.** The predictions, written first, were 5, 6, and 6 or 7. Single answers: 15, 17 and 15 of 30. [Before](evals/results/2026-12-30T061509Z-development.md), [A](evals/results/2026-12-30T061938Z-development.md), [A and B](evals/results/2026-12-30T062442Z-development.md).
+- Change A: a line is unusual if it is recent and rare, or if it has stopped. An error is unusual only while it still happens. Change B: each kind of line says how long ago the newest was, and a recovering metric says since when. The prompt and the labels were not changed.
+- Change A stopped the model from blaming an old crash: `dev-04` went from wrong three times to right three times.
+- **The checks now refuse good answers.** Refusals rose from 2 to 15 and 12. All were for naming a cause twice or for a cause with nothing in support, and none for invented evidence. With both changes `dev-04` got no answer in any repeat. Asked once more by hand, all three refused answers named the right cause first.
+- **Repeats must be shuffled.** `dev-02` was refused three times in [a first try of change A](evals/results/2026-12-29T101632Z-development.md) and answered correctly when asked alone. Every repeat had used the same order, which hid this. The runner now shuffles. Measured again, the old evidence still gets 5 of 10.
+- 554 platform tests passed: 399 unit and 155 integration. Ruff and Pyright (strict): no errors. 12 parts of the evidence code were broken one at a time in a copy. The tests noticed 11, one test was added, and then all 12 were noticed.
+
+29 December 2026, first scored run, [ten development cases](evals/results/2026-12-29T093448Z-development.md):
+
+- **Rules 10 of 10, model without runbooks 4 of 10, full version 5 of 10.** The prediction, written first, was 9 or 10 for the rules and about 5 for the full version. The rules were written by someone who knew the faults.
+- Of the five cases that the full version got wrong, two blamed a fault that was over (`dev-04`, `dev-08`), two missed the bad message (`dev-05`, `dev-06`), and one gave a cause for a system that had recovered (`dev-09`). All five were `supported`. In the four that were faults, the right cause was second.
+- Two of its five wrong answers, `dev-08` and `dev-09`, were `worker_paused`, so a person would have been asked to approve a repair that changes nothing.
+- The model never answered `unknown` in 60 tries. The two healthy cases that count as right were saved by the rule in `judge`.
+- One mark is arguable. In `dev-09` the model explained the earlier pause correctly, and the label is `none`. It was not changed after the scores were seen.
+- Each case was asked three times. The full version repeated itself exactly. Without runbooks, the first answer always differed in wording from the other two, and once in its cause.
+- 530 platform tests: 375 unit and 155 integration. Ruff and Pyright (strict): no errors. 15 parts of the evaluation code were broken one at a time in a copy. The tests noticed 13, two tests were added for the rules, and then all 15 were noticed.
+
+29 December 2026, preparing the evaluation cases:
+
+- **Evidence can be read back later.** The four investigations of 28 December were collected again a day later. Every metric and every "unusual" mark was the same as the evidence stored at the time. Only the newest log lines differed, because the last two or three seconds had not reached Loki yet. The development cases can therefore use faults that have already happened.
+- **Eight development cases were saved** with `evals/record.py`. Each replays exactly as it was read, with nothing missing. No fault name appears in the evidence, and no value from `.env` appears in the files.
+- **Correction: the live case called "nothing broken" was not quite healthy.** The reset that ended the traffic surge deleted about 1,000 waiting emails, 90 seconds before the investigation. The queue went from 974 to 0 within ten seconds. `messages_lost` would have been a fair answer. The model said `worker_stopped`, so it was still wrong. That case is not used in the evaluation.
+- The case list was checked by a script that is not kept: 20 cases, 10 in each half, every case that is not recorded yet is made exactly once, and no report names a fault. The times agree with the fault injector's own log.
 
 29 December 2026, live trials of approval and repair:
 
@@ -174,9 +223,11 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
-2. Review and merge the pull request for `approved-repairs`.
-3. Build the evaluation cases next, some of them kept aside. They should include faults that follow each other closely and a system that has just recovered. The diagnosis is not tuned before then. The first thing to correct is how evidence marks an old crash as unusual and a new pause as not unusual.
-4. Build the written incident report, which completes the MVP. Everything that it needs is already stored.
+2. **Developer:** review the labels in [evals/answers.toml](evals/answers.toml) before the held-out cases are scored, starting with those that [evals/README.md](evals/README.md) calls open to argument.
+3. Record the held-out cases on a night when the computer can stay awake. They are not scored until the diagnosis is final.
+4. Be careful with more tuning: five versions have been compared on the same ten cases, so small gains may be luck.
+5. Decide what the model is for. Rules could answer first, with the model for what they do not know. That can only be judged on faults that the rules were not written for, which arrive with the next three faults.
+6. Build the written incident report, which completes the MVP. Everything that it needs is already stored.
 
 ## Decisions
 
@@ -219,8 +270,16 @@ Changed during Phase 3:
 - The written incident report is not built. The records it needs are all stored.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
+Changed during Phase 8a:
+
+- The baseline in which the model sees only the report is not built. The rules refuse any cause without evidence, so it could never give one.
+- Development cases come mostly from faults that have already happened, read back from Prometheus and Loki. Held-out cases are all new.
+- The held-out set has one situation that development does not, `held-10`, in which waiting emails are deleted. It needs no new fault, because a reset really does delete them.
+
 ## Not yet verified
 
+- Why the same question can get a different answer. It seems to depend on what the model was asked before, and something that Ollama keeps between questions is a guess.
+- How much the wording of a report matters. `dev-03` uses new words for a moment close to one that the model got wrong live, and this time it was right.
 - How accurate the diagnosis is. One fault repeated and a few cases tried once cannot show it.
 - Whether leftovers from a repaired fault caused the live errors. The trials of a paused worker suggest it. The other two faults have not been tried live from a clean start.
 - A repair that ends as `failed` or `unknown` has been tested only automatically, and not in the running stack.

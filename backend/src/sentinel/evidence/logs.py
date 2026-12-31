@@ -23,6 +23,8 @@ EXAMPLES = 2
 MAX_VALUE_LENGTH = 240
 # When three lines were to be expected, seeing none by chance happens about once in twenty times.
 MIN_EXPECTED = 3
+# A line that is expected less than once in the recent period is rare, so seeing it means something.
+RARE = 1
 _LEVELS = ("critical", "error", "warning", "info", "debug")
 _FAILURES = {"critical", "error"}
 _NOT_DETAILS = {"event", "level", "timestamp"}
@@ -32,11 +34,9 @@ class Change(StrEnum):
     NEW = "This kind of line is new."
     STOPPED = "These lines have stopped."
     PAST = "This happened earlier and has not happened since."
+    RARE = "This kind of line is rare. It also appeared earlier."
     CONTINUING = "These lines also appeared earlier."
     UNKNOWN = "There are no earlier logs to compare with."
-
-
-_CHANGED = {Change.NEW, Change.STOPPED, Change.PAST}
 
 
 class LineKind(NamedTuple):
@@ -49,19 +49,28 @@ class LineKind(NamedTuple):
     def change(self) -> Change:
         if self.earlier is None:
             return Change.UNKNOWN
+        expected = self.earlier * (RECENT / EARLIER)
         if not self.recent:
             # A line that is written once, such as when a service starts, has not stopped.
-            expected = self.earlier * (RECENT / EARLIER)
             return Change.STOPPED if expected >= MIN_EXPECTED else Change.PAST
-        return Change.CONTINUING if self.earlier else Change.NEW
+        if not self.earlier:
+            return Change.NEW
+        return Change.RARE if expected < RARE else Change.CONTINUING
+
+    @property
+    def unusual(self) -> bool:
+        """Whether this may be about what is happening now, and not about something that is over."""
+        if self.level in _FAILURES:
+            return self.recent > 0  # an error that no longer happens is good news
+        return self.change in {Change.NEW, Change.RARE, Change.STOPPED}
 
 
 def rank_kinds(kinds: Sequence[LineKind]) -> list[LineKind]:
-    """Most telling first: by severity, then anything new or stopped, then the rarest."""
+    """Most telling first: anything unusual, then by severity, then the rarest."""
 
-    def key(kind: LineKind) -> tuple[int, bool, int]:
+    def key(kind: LineKind) -> tuple[bool, int, int]:
         severity = _LEVELS.index(kind.level) if kind.level in _LEVELS else len(_LEVELS)
-        return severity, kind.change not in _CHANGED, kind.recent
+        return not kind.unusual, severity, kind.recent
 
     return sorted(kinds, key=key)
 
@@ -102,8 +111,7 @@ def _describe(
         content.append(f"First at {clock(lines[0].at)} UTC.")
     content += _details(lines)
     reference = f"Loki: {log_query(service, kind.level, kind.event)} ({describe(period)} UTC)"
-    unusual = kind.level in _FAILURES or kind.change in _CHANGED
-    return EvidenceItem(EvidenceKind.LOG, reference, storable("\n".join(content)), unusual)
+    return EvidenceItem(EvidenceKind.LOG, reference, storable("\n".join(content)), kind.unusual)
 
 
 def _rate(lines: int, period: Period) -> str:

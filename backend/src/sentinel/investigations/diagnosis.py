@@ -128,7 +128,10 @@ def build_prompt(report: str, items: Sequence[EvidenceItem]) -> str:
 
 
 def check(reply: ModelReply, items: Sequence[EvidenceItem]) -> tuple[Answer | None, list[str]]:
-    """Return the answer and everything wrong with it. The problems never repeat its words."""
+    """Return the answer without its weak extras, and everything wrong with it.
+
+    The problems never repeat its words.
+    """
     if not reply.finished:
         return None, ["It was too long and was cut off."]
     try:
@@ -141,20 +144,41 @@ def check(reply: ModelReply, items: Sequence[EvidenceItem]) -> tuple[Answer | No
             for e in error.errors(include_input=False, include_url=False)
         }
         return None, [f"It does not match the schema at: {', '.join(sorted(places))}."]
-    return answer, _find_problems(answer, items)
+    # Before anything is dropped, because invented evidence spoils the whole answer.
+    problems = _find_invented(answer, items)
+    answer = answer.model_copy(update={"causes": _without_weak_extras(answer.causes)})
+    return answer, problems + _find_problems(answer)
 
 
-def _find_problems(answer: Answer, items: Sequence[EvidenceItem]) -> list[str]:
+def _without_weak_extras(causes: Sequence[Proposal]) -> list[Proposal]:
+    """Drop a second or third cause that was named already or has nothing in support.
+
+    Refusing the whole answer for one of these threw away answers with the right leading cause.
+    The leading cause is never dropped, so it still has to pass every check.
+    """
+    kept = [causes[0]]
+    for extra in causes[1:]:
+        named_already = extra.cause in {proposal.cause for proposal in kept}
+        if not named_already and (extra.supports or extra.cause is Cause.UNKNOWN):
+            kept.append(extra)
+    return kept
+
+
+def _find_invented(answer: Answer, items: Sequence[EvidenceItem]) -> list[str]:
     known = {label(number) for number in range(1, len(items) + 1)}
     problems: list[str] = []
-    if len({proposal.cause for proposal in answer.causes}) < len(answer.causes):
-        problems.append("It names the same cause twice.")
     for proposal in answer.causes:
         cited = {*proposal.supports, *proposal.contradicts}
         # An explanation can invent evidence as easily as a list can.
         mentioned = set(re.findall(r"\bE[0-9]+\b", proposal.explanation))
         if invented := sorted((cited | mentioned) - known):
             problems.append(f"There is no evidence called {', '.join(invented)}.")
+    return problems
+
+
+def _find_problems(answer: Answer) -> list[str]:
+    problems: list[str] = []
+    for proposal in answer.causes:
         if both := sorted(set(proposal.supports) & set(proposal.contradicts)):
             problems.append(f"{', '.join(both)} cannot support and contradict the same cause.")
         if proposal.cause is not Cause.UNKNOWN and not proposal.supports:
