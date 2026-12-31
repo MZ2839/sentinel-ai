@@ -1,0 +1,154 @@
+"""Checks how the held-out cases are recorded. A stand-in takes the place of the company."""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import httpx2
+import pytest
+
+from evals import sessions
+from evals.cases import Split, load_cases
+from evals.sessions import Company, Session, load_sessions, play, play_all
+
+QUEUE = {"description": "The queue is short", "source": "prometheus", "query": "queue", "below": 50}
+ERRORS = {"description": "There are errors", "source": "loki", "query": "errors", "above": 0}
+
+
+class StandIn(Company):
+    """Notes what it is asked to do. `unmet` holds what each health check finds, in turn."""
+
+    def __init__(self, unmet: list[list[str]] | None = None) -> None:
+        super().__init__("test", 1)
+        self.asked: list[str] = []
+        self._unmet = unmet or []
+
+    def compose(self, *arguments: str) -> str:
+        self.asked.append(" ".join(arguments[:1] if arguments[0] != "exec" else arguments[2:]))
+        return ""
+
+    def repair(self) -> str:
+        self.asked.append("repair")
+        return ""
+
+    def failing(self, conditions: list[dict[str, Any]]) -> list[str]:
+        return self._unmet.pop(0) if self._unmet else []
+
+
+@pytest.fixture(autouse=True)
+def slept(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Nothing really waits, and nothing reads a real Prometheus."""
+    seconds: list[float] = []
+    monkeypatch.setattr(sessions.time, "sleep", seconds.append)
+
+    def save(source: object, at: object, path: Path) -> None:
+        path.write_text("new")
+
+    monkeypatch.setattr(sessions, "record", save)
+    return seconds
+
+
+def replies(value: float | None) -> Callable[[httpx2.Request], httpx2.Response]:
+    result = [] if value is None else [{"value": [0, str(value)]}]
+    return lambda request: httpx2.Response(200, json={"data": {"result": result}})
+
+
+def test_the_sessions_make_every_held_out_case() -> None:
+    made = [case for session in load_sessions() for case in session.cases]
+    assert sorted(made) == [case.id for case in load_cases(Split.HELD_OUT)]
+
+
+def test_no_case_can_look_back_to_the_moment_its_company_started() -> None:
+    """Evidence covers 70 minutes, so every session begins with a longer quiet time."""
+    for session in load_sessions():
+        step, minutes = session.steps[0]
+        assert step == "wait"
+        assert int(minutes) > 70
+
+
+def test_the_steps_are_played_in_order(tmp_path: Path, slept: list[float]) -> None:
+    steps = [("wait", "75"), ("start", "kp-q1"), ("wait", "2"), ("case", "a"), ("repair", "")]
+    company = StandIn()
+    play(Session("s", [*steps, ("case", "b"), ("reset", "")]), company, tmp_path, speed=1)
+    assert company.asked == [
+        "down",  # what an earlier try left behind would be part of the evidence
+        "up",
+        "fault-injector fault reset",
+        "fault-injector fault start kp-q1",
+        "repair",
+        "fault-injector fault reset",
+        "down",
+    ]
+    assert slept == [75 * 60, 2 * 60]
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["a.json", "b.json"]
+
+
+def test_a_saved_recording_is_never_replaced(tmp_path: Path) -> None:
+    (tmp_path / "a.json").write_text("old")
+    play(Session("s", [("case", "a")]), StandIn(), tmp_path, speed=1)
+    assert (tmp_path / "a.json").read_text() == "old"
+
+
+def test_a_fault_waits_until_the_company_is_healthy(tmp_path: Path, slept: list[float]) -> None:
+    company = StandIn(unmet=[["The queue is short"], []])
+    play(Session("s", [("start", "kp-q1")]), company, tmp_path, speed=1)
+    assert slept == [5]
+    assert "fault-injector fault start kp-q1" in company.asked
+
+
+def test_no_fault_is_started_in_a_company_that_stays_unhealthy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sessions, "SETTLE_SECONDS", -1)
+    company = StandIn(unmet=[["The queue is short"]])
+    with pytest.raises(RuntimeError, match="The queue is short"):
+        play(Session("s", [("start", "kp-q1")]), company, tmp_path, speed=1)
+    assert "fault-injector fault start kp-q1" not in company.asked
+
+
+def test_a_session_that_fails_does_not_stop_the_others(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def stand_in(session_id: str, number: int) -> StandIn:
+        return StandIn()
+
+    monkeypatch.setattr(sessions, "Company", stand_in)
+    bad, good = Session("bad", [("dance", "")]), Session("good", [("case", "a")])
+    assert play_all([bad, good], tmp_path, speed=1) == ["bad: There is no step called dance."]
+    assert (tmp_path / "a.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("condition", "value", "holds"),
+    [
+        (QUEUE, 49, True),
+        (QUEUE, 50, False),
+        (QUEUE, None, False),
+        (ERRORS, 1, True),
+        (ERRORS, 0, False),
+    ],
+)
+def test_a_condition_without_data_never_holds(
+    condition: dict[str, Any], value: float | None, holds: bool
+) -> None:
+    company = Company("test", 1)
+    for client in ("prometheus", "loki"):
+        transport = httpx2.MockTransport(replies(value))
+        setattr(company, client, httpx2.Client(base_url="http://test", transport=transport))
+    assert company.failing([condition]) == ([] if holds else [condition["description"]])
+
+
+def test_every_company_has_its_own_name_and_ports(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[tuple[str, str, str]] = []
+
+    def run(command: list[str], env: dict[str, str], **_: object) -> object:
+        seen.append((command[3], env["SESSION_PROMETHEUS_PORT"], env["SESSION_LOKI_PORT"]))
+        return type("Result", (), {"returncode": 0, "stdout": ""})
+
+    monkeypatch.setattr(sessions.subprocess, "run", run)
+    for number in (1, 2):
+        Company(f"session-{number}", number).compose("ps")
+    assert seen == [
+        ("kookaburra-session-1", "19091", "13101"),
+        ("kookaburra-session-2", "19092", "13102"),
+    ]
