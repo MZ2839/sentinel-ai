@@ -35,7 +35,8 @@ from sentinel.investigations.diagnosis import PROMPT_VERSION, Attempt, Outcome, 
 from sentinel.investigations.service import WORKING_TIME
 from sentinel.knowledge.documents import read_folder
 from sentinel.knowledge.service import load_runbooks
-from sentinel.llm.provider import ModelProvider, OllamaProvider
+from sentinel.llm.choose import open_model
+from sentinel.llm.provider import ModelProvider
 
 RESULTS = FOLDER / "results"
 
@@ -231,11 +232,12 @@ def main() -> None:
         runs = run_all(configurations, materials, labels, arguments.repeats, None, show)
     else:
         llm = ModelSettings()
-        with httpx2.Client(base_url=llm.ollama_url) as ollama:
-            model = OllamaProvider(ollama, llm.llm_model, llm.llm_context_tokens)
+        with open_model(llm) as model, httpx2.Client(base_url=llm.ollama_url) as ollama:
             try:
-                about.model, about.context_tokens = llm.llm_model, llm.llm_context_tokens
-                about.model_digest, about.ollama = _identify(ollama, llm.llm_model)
+                about.model = model.model
+                if not model.external:  # a provider elsewhere does not say what it runs
+                    about.context_tokens = llm.llm_context_tokens
+                    about.model_digest, about.ollama = _identify(ollama, llm.llm_model)
                 runs = run_all(configurations, materials, labels, arguments.repeats, model, show)
             except (httpx2.HTTPError, ModelUnavailableError) as error:
                 # Counting this as a wrong answer would blame the model for a broken connection.

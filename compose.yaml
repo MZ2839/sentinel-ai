@@ -73,6 +73,12 @@ services:
       # graphics card.
       SENTINEL_OLLAMA_URL: ${SENTINEL_OLLAMA_URL:-http://host.docker.internal:11434}
       SENTINEL_LLM_MODEL: ${SENTINEL_LLM_MODEL:-ministral-3:14b}
+      # Off by default. .env.example explains what turning this on would send away.
+      SENTINEL_LLM_PROVIDER: ${SENTINEL_LLM_PROVIDER:-ollama}
+      SENTINEL_ALLOW_EXTERNAL_MODELS: ${SENTINEL_ALLOW_EXTERNAL_MODELS:-false}
+      SENTINEL_ANTHROPIC_API_KEY: ${SENTINEL_ANTHROPIC_API_KEY:-}
+      SENTINEL_LLM_MAX_TOKENS: ${SENTINEL_LLM_MAX_TOKENS:-60000}
+      SENTINEL_LLM_MAX_COST_USD: ${SENTINEL_LLM_MAX_COST_USD:-0.25}
       # Only this container gets the token, so the API cannot carry out a repair.
       SENTINEL_OPS_URL: http://ops-control:8200
       SENTINEL_OPS_TOKEN: ${DEMO_OPS_TOKEN:-}
@@ -98,6 +104,12 @@ services:
       <<: *backend-environment
       SENTINEL_OLLAMA_URL: ${SENTINEL_OLLAMA_URL:-http://host.docker.internal:11434}
       SENTINEL_LLM_MODEL: ${SENTINEL_LLM_MODEL:-ministral-3:14b}
+      # Off by default. .env.example explains what turning this on would send away.
+      SENTINEL_LLM_PROVIDER: ${SENTINEL_LLM_PROVIDER:-ollama}
+      SENTINEL_ALLOW_EXTERNAL_MODELS: ${SENTINEL_ALLOW_EXTERNAL_MODELS:-false}
+      SENTINEL_ANTHROPIC_API_KEY: ${SENTINEL_ANTHROPIC_API_KEY:-}
+      SENTINEL_LLM_MAX_TOKENS: ${SENTINEL_LLM_MAX_TOKENS:-60000}
+      SENTINEL_LLM_MAX_COST_USD: ${SENTINEL_LLM_MAX_COST_USD:-0.25}
       # The code as it is now, and not as it was when the image was built.
       PYTHONPATH: /repo/backend/src
       PYTHONDONTWRITEBYTECODE: "1"

@@ -17,9 +17,10 @@ from sentinel.core.config import ModelSettings, OperationsSettings, Settings, Te
 from sentinel.core.db import build_engine, build_session_factory, utc_now
 from sentinel.core.logging import configure_logging
 from sentinel.evidence.sources import LiveSource
+from sentinel.investigations.limits import Limits
 from sentinel.investigations.run import run_next
 from sentinel.investigations.service import fail_interrupted
-from sentinel.llm.provider import OllamaProvider
+from sentinel.llm.choose import open_model
 from sentinel.remediation.operations import OpsControl
 from sentinel.remediation.run import measure_repairs, repair_next
 from sentinel.remediation.service import close_unanswered, give_up_on_interrupted
@@ -33,6 +34,7 @@ def main() -> None:
     settings = Settings()  # pyright: ignore[reportCallIssue]
     telemetry = TelemetrySettings()
     llm = ModelSettings()
+    limits = Limits(tokens=llm.llm_max_tokens, cost_usd=llm.llm_max_cost_usd)
     ops = OperationsSettings()  # pyright: ignore[reportCallIssue]
     configure_logging(settings)
     engine = build_engine(settings.database_url.get_secret_value())
@@ -50,11 +52,10 @@ def main() -> None:
     with (
         httpx2.Client(base_url=telemetry.prometheus_url, timeout=5) as prometheus,
         httpx2.Client(base_url=telemetry.loki_url, timeout=5) as loki,
-        httpx2.Client(base_url=llm.ollama_url) as ollama,
         httpx2.Client(base_url=ops.ops_url) as ops_control,
+        open_model(llm) as model,
     ):
         source = LiveSource(prometheus, loki)
-        model = OllamaProvider(ollama, llm.llm_model, llm.llm_context_tokens)
         operations = OpsControl(ops_control, ops.ops_token)
 
         def work() -> bool:
@@ -69,10 +70,10 @@ def main() -> None:
             return (
                 repair_next(sessions, operations)
                 or measure_repairs(sessions, source)
-                or run_next(sessions, source, model)
+                or run_next(sessions, source, model, limits=limits)
             )
 
-        log.info("worker_started", model=model.model)
+        log.info("worker_started", model=model.model, external=model.external)
         run_until(stop, work)
     engine.dispose()
     log.info("worker_stopped")
