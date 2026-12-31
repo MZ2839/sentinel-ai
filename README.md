@@ -21,6 +21,8 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Investigations that run in the background and keep numbered evidence that cannot be changed | Working |
 | AI diagnosis by a local model, with citations that are checked and weak answers given to a person | Working. **Not yet reliable**: see [the results](#results-so-far). |
 | Repairs that need a person's approval and are judged by measurements | Working for one repair, resuming a paused worker |
+| Limits on time, questions, tokens and cost, checked before each question | Working |
+| A cloud model instead of the local one | Off by default. Built and tested without a real key, so never used. |
 | A written report of each incident, made from stored records and without AI | Working |
 | Evaluation against baselines, with confidence intervals | Working on [ten development cases](evals/README.md). Ten more are kept aside and not recorded yet. |
 | Web interface | Planned |
@@ -245,4 +247,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-3-diagnosis.md](docs/learning/phase-3-diagnosis.md): guided tour of the AI diagnosis and its checks
 - [docs/learning/phase-3-repairs.md](docs/learning/phase-3-repairs.md): guided tour of approval, repair and measurement
 - [docs/learning/phase-3-report.md](docs/learning/phase-3-report.md): guided tour of the written incident report
+- [docs/learning/phase-7-limits.md](docs/learning/phase-7-limits.md): guided tour of the limits and of the cloud provider that stays off
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief

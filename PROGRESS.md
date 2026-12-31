@@ -1,7 +1,7 @@
 # Progress
 
-**Last updated:** 30 December 2026
-**Current phase:** Phase 8a, evaluation. The runner, the scorer and two baselines are built on the branch `evaluation`. On the ten development cases, simple rules got 10 right and the full version 5. After changes to the evidence and to the checks, the full version gets 7. The held-out cases are not recorded. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery. The written incident report is built on the branch `incident-report` and not merged. The diagnosis can still be wrong.
+**Last updated:** 31 December 2026
+**Current phase:** Phase 8a, evaluation. The runner, the scorer and two baselines are built on the branch `evaluation`. On the ten development cases, simple rules got 10 right and the full version 5. After changes to the evidence and to the checks, the full version gets 7. The held-out cases are not recorded. All five steps of Phase 3 are merged. A paused worker is handled from the report to a measured recovery. The written incident report is built on the branch `incident-report` and not merged. The first part of Phase 7, limits and a cloud provider that stays off, is built on the branch `model-limits` and not merged. The diagnosis can still be wrong.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -61,7 +61,26 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 3. Recordings | Development: done. Held out: not made. They need 6 hours 51 minutes, unattended. |
 | 4. Runner, scorer and baselines | Implemented and tested. Not merged. See [the guide](docs/learning/phase-8-evaluation.md). |
 
+## Phase 7 acceptance criteria
+
+| Criterion | State |
+|---|---|
+| Each limit (time, calls, tokens, cost) stops a run cleanly | Tested, with a stand-in for the model. Tokens are also tested with a database. |
+| Changing provider is a configuration change | Tested with a stand-in for Anthropic's servers. **Never tried with a real key.** |
+| External providers are refused unless enabled | Tested |
+| Three more faults | Not started |
+
+See [the guide](docs/learning/phase-7-limits.md).
+
 ## Test results
+
+31 December 2026, limits and the second provider:
+
+- 680 platform tests passed: 520 unit and 160 integration. Ruff and Pyright (strict): no errors.
+- 40 parts of the new code were broken one at a time in a copy. The tests noticed 34. Tests were added for the other six, and then all 40 were noticed.
+- The first version of the redaction let 13 of the examples tried through, such as `DB_PASSWORD=`, and its time grew with the square of the length of a word. Both are fixed and tested. The longest report that is accepted would have taken 0.1 seconds.
+- Redaction changes nothing in the questions for the ten development cases or in the runbooks.
+- Nothing was sent to Anthropic and nothing was spent.
 
 31 December 2026, the written incident report:
 
@@ -286,6 +305,12 @@ Changed during Phase 3:
 - The report is not stored. It is written again each time from records that cannot be edited.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
+Changed during Phase 7:
+
+- An investigation that reaches a limit ends as `limit_reached` and not as inconclusive, so that the reason can be seen. Running out of time used to look like refused answers.
+- Anthropic's official library is used. Automatic retries are off, because they could pass the time limit and would not be counted.
+- Anthropic can let another model answer when the first one declines. That is not used, because a result has to belong to one known model.
+
 Changed during Phase 8a:
 
 - The baseline in which the model sees only the report is not built. The rules refuse any cause without evidence, so it could never give one.
@@ -296,6 +321,7 @@ Changed during Phase 8a:
 
 - Why the same question can get a different answer. It seems to depend on what the model was asked before, and something that Ollama keeps between questions is a guess.
 - How much the wording of a report matters. `dev-03` uses new words for a moment close to one that the model got wrong live, and this time it was right.
+- Anything about Anthropic's models: whether the real service accepts our requests, how well they diagnose and what they really cost.
 - How accurate the diagnosis is. One fault repeated and a few cases tried once cannot show it.
 - Whether leftovers from a repaired fault caused the live errors. The trials of a paused worker suggest it. The other two faults have not been tried live from a clean start.
 - A repair that ends as `failed` or `unknown` has been tested only automatically, and not in the running stack.

@@ -110,7 +110,7 @@ sequenceDiagram
 
 **Built so far** is the shortest path through this diagram: collect everything in the catalogue, save it, ask the model once, check the answer. If there is a permitted repair for the cause, it waits for approval. The written report is made from the stored records whenever someone reads it. The model does not classify, plan or ask for more evidence yet, so LangGraph is not used. It arrives if a second round of evidence proves worthwhile.
 
-**Limits.** These starting values will be tuned from measurements. Reaching any of them ends the investigation as inconclusive and escalates it.
+**Limits.** These starting values will be tuned from measurements. Before each question, the most that it could use is added to what has been used. If that is past a limit, the question is not asked, the investigation ends as `limit_reached` and a person takes over. Three refused answers end it as `answer_refused`, also with a person. The limits on tool calls and extra rounds wait until the model can ask for more evidence, and the limit on model calls is 3 until then.
 
 | Limit | Starting value |
 |---|---|
@@ -257,9 +257,9 @@ Development uses `ministral-3:14b`, chosen by the developer. `qwen3.5:9b` would 
 
 ### Model interface
 
-Providers implement one small interface: ask once, with instructions, a question and a schema, and return text with token counts. The caller validates it, so that the cost of a refused answer is counted too. The adapter for Ollama uses its own API, because the OpenAI-compatible one cannot set the context size and the default on this card is only 4,096 tokens. A scripted stand-in serves tests. An adapter for Anthropic comes with the cloud provider.
+Providers implement one small interface: ask once, with instructions, a question and a schema, and return text with token counts. The caller validates it, so that the cost of a refused answer is counted too. The adapter for Ollama uses its own API, because the OpenAI-compatible one cannot set the context size and the default on this card is only 4,096 tokens. A scripted stand-in serves tests. The adapter for Anthropic uses its official library, without automatic retries, because a retry could pass the time limit and would not be counted.
 
-Each provider is marked local or external. **External providers are refused unless explicitly enabled**, and text passes through redaction before leaving the machine.
+Each provider is marked local or external. **External providers are refused unless explicitly enabled**: a second switch, a key and a model with a known price are all needed. Text passes through redaction inside the provider before it leaves the machine. Redaction finds passwords, keys, email addresses and phone numbers by their shape. It cannot find names. This provider has been tested only with a stand-in, never with a real key.
 
 ## 8. Retrieval
 
@@ -371,6 +371,7 @@ erDiagram
         int input_tokens
         int output_tokens
         int milliseconds
+        numeric cost_usd
         text refused
     }
     EVIDENCE {
@@ -532,8 +533,8 @@ flowchart LR
 | Another website using a signed-in browser | `SameSite=Strict` cookie, and changes are refused when the browser's `Sec-Fetch-Site` label shows another origin |
 | An endpoint added without protection | A test checks every route in the app |
 | A repair service that is misused or has a bug | Fixed routes and no free-form input, a secret token, no published port, and a Redis user that can only delete the pause flag |
-| Private logs sent to a cloud provider | No external provider exists yet, and a model name that ends in `cloud` is refused. Later: off by default, redaction, every call recorded. |
-| Runaway cost or loops | The limits in section 3 |
+| Private logs sent to a cloud provider | Off by default, with a second switch. Passwords, keys, email addresses and phone numbers are removed first, but names cannot be found. Every call is recorded with its cost. An Ollama model whose name ends in `cloud` is always refused. |
+| Runaway cost or loops | The limits in section 3, checked before each question. They are for one investigation. There is no limit for a day yet. |
 | Secrets in Git | `.env` ignored, `.env.example` with placeholders, secret scanning in CI |
 | Faults reaching the host | No Docker socket, no privileged containers, memory and CPU limits, separate network |
 | Vulnerable dependencies | Lock files and automated checks |
