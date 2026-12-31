@@ -183,14 +183,15 @@ def fail(session: Session, job: Job, reason: EndReason, detail: str) -> bool:
     """Record why there is no result.
 
     The incident stays as it is, so that a person can try again. If the model was asked and had no
-    good answer, trying again is unlikely to help, so the incident goes to a person.
+    good answer, or a limit was reached, trying again is unlikely to help, so the incident goes to
+    a person.
     """
     incident = lock_incident(session, job.incident_id)
     investigation = _lock_running(session, job.investigation_id)
     if investigation is None:
         return False
     _finish(session, investigation, InvestigationStatus.FAILED, reason, detail)
-    if reason is EndReason.ANSWER_REFUSED:
+    if reason in {EndReason.ANSWER_REFUSED, EndReason.LIMIT_REACHED}:
         _escalate(session, incident, detail)
     session.commit()
     return True

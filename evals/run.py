@@ -25,7 +25,7 @@ from evals.rules import diagnose_by_rules
 from evals.scoring import Configuration, Run, is_right
 from sentinel.core.config import ModelSettings, Settings
 from sentinel.core.db import build_engine
-from sentinel.core.errors import ModelUnavailableError
+from sentinel.core.errors import LimitReachedError, ModelUnavailableError
 from sentinel.evidence.collect import collect_all
 from sentinel.evidence.items import EvidenceItem, Window
 from sentinel.evidence.recording import RecordedSource
@@ -129,9 +129,12 @@ def answer_case(
         items = items + material.runbooks
     attempts: list[Attempt] = []
     deadline = time.monotonic() + WORKING_TIME.total_seconds()
-    answer = diagnose(
-        model, case.report, items, lambda: deadline - time.monotonic(), attempts.append
-    )
+    try:
+        answer = diagnose(
+            model, case.report, items, lambda: deadline - time.monotonic(), attempts.append
+        )
+    except LimitReachedError:
+        answer = None  # Sentinel would have had no answer either
     cause = answer.causes[0].cause if answer else None
     outcome = judge(answer, items) if answer else None
     return Run(
@@ -147,6 +150,7 @@ def answer_case(
         input_tokens=sum(attempt.input_tokens for attempt in attempts),
         output_tokens=sum(attempt.output_tokens for attempt in attempts),
         milliseconds=sum(attempt.milliseconds for attempt in attempts),
+        cost_usd=float(sum(attempt.cost_usd for attempt in attempts)),
     )
 
 

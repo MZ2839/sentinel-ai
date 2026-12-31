@@ -38,6 +38,7 @@ class ModelCallOut(BaseModel):
     input_tokens: int
     output_tokens: int
     milliseconds: int
+    cost_usd: float
     refused: str | None
 
 

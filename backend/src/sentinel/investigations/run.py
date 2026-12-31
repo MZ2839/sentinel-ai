@@ -8,12 +8,13 @@ import structlog
 from sqlalchemy.orm import Session, sessionmaker
 
 from sentinel.core.db import utc_now
-from sentinel.core.errors import EvidenceSourceError, ModelUnavailableError
+from sentinel.core.errors import EvidenceSourceError, LimitReachedError, ModelUnavailableError
 from sentinel.evidence.collect import collect_all
 from sentinel.evidence.items import EvidenceItem, Window
 from sentinel.evidence.runbooks import collect_runbooks
 from sentinel.evidence.sources import EvidenceSource
 from sentinel.investigations.diagnosis import Attempt, diagnose, judge
+from sentinel.investigations.limits import DEFAULT_LIMITS, Limits
 from sentinel.investigations.models import EndReason
 from sentinel.investigations.service import (
     WORKING_TIME,
@@ -34,6 +35,7 @@ def run_next(
     source: EvidenceSource,
     model: ModelProvider,
     clock: Callable[[], datetime] = utc_now,
+    limits: Limits = DEFAULT_LIMITS,
 ) -> bool:
     """Carry out the next investigation in the queue. Return False if there is none."""
     with sessions() as session:
@@ -49,7 +51,7 @@ def run_next(
             with sessions() as session:
                 in_time = save_evidence(session, job, items)
             if in_time:
-                in_time = _diagnose(sessions, model, job, items, deadline)
+                in_time = _diagnose(sessions, model, job, items, deadline, limits)
         except EvidenceSourceError as error:
             # Part of the evidence could look like all of it, so none is kept.
             log.warning("evidence_source_unavailable", detail=str(error), exc_info=True)
@@ -57,6 +59,9 @@ def run_next(
         except ModelUnavailableError as error:
             log.warning("model_unavailable", detail=str(error), exc_info=True)
             _fail(sessions, job, EndReason.MODEL_UNAVAILABLE, f"{error} The evidence was kept.")
+        except LimitReachedError as error:
+            log.warning("limit_reached", detail=str(error))
+            _fail(sessions, job, EndReason.LIMIT_REACHED, f"{error} The evidence was kept.")
         except Exception:
             # The details go to the log and not to people, who could not use them.
             log.exception("investigation_failed")
@@ -81,6 +86,7 @@ def _diagnose(
     job: Job,
     items: list[EvidenceItem],
     deadline: float,
+    limits: Limits,
 ) -> bool:
     """No session is open while the model is thinking, which can take a minute."""
 
@@ -89,7 +95,7 @@ def _diagnose(
         with sessions() as session:
             record_attempt(session, job, attempt)
 
-    answer = diagnose(model, job.report, items, lambda: deadline - time.monotonic(), record)
+    answer = diagnose(model, job.report, items, lambda: deadline - time.monotonic(), record, limits)
     with sessions() as session:
         if answer is None:
             detail = "The AI model gave no answer that passed the checks. The evidence was kept."

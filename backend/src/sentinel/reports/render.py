@@ -143,6 +143,8 @@ def _investigation(number: int, found: Investigation) -> list[str]:
             f" {sum(call.output_tokens for call in calls):,}, in"
             f" {sum(call.milliseconds for call in calls) / 1000:.1f} seconds."
         )
+        if cost := sum(call.cost_usd for call in calls):
+            parts.append(f"The estimated cost was US${cost:.4f}.")
     return parts
 
 

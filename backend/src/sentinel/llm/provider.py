@@ -5,6 +5,7 @@ answer is, and because the cost of a refused answer has to be counted too.
 """
 
 from collections.abc import Mapping
+from decimal import Decimal
 from typing import Any, NamedTuple, Protocol
 
 import httpx2
@@ -26,6 +27,16 @@ class ModelProvider(Protocol):
     @property
     def model(self) -> str: ...
 
+    @property
+    def external(self) -> bool:
+        """Whether asking sends evidence to another company."""
+        ...
+
+    @property
+    def max_output_tokens(self) -> int: ...
+
+    def cost_usd(self, input_tokens: int, output_tokens: int) -> Decimal: ...
+
     def ask(
         self, system: str, prompt: str, schema: Mapping[str, Any], seconds: float
     ) -> ModelReply:
@@ -40,6 +51,9 @@ class OllamaProvider:
     default on a card with less than 24 GB is only 4,096 tokens.
     """
 
+    external = False
+    max_output_tokens = MAX_ANSWER_TOKENS
+
     def __init__(self, client: httpx2.Client, model: str, context_tokens: int) -> None:
         self._client = client
         self._model = model
@@ -48,6 +62,9 @@ class OllamaProvider:
     @property
     def model(self) -> str:
         return self._model
+
+    def cost_usd(self, input_tokens: int, output_tokens: int) -> Decimal:
+        return Decimal(0)  # only electricity, which is not counted
 
     def ask(
         self, system: str, prompt: str, schema: Mapping[str, Any], seconds: float

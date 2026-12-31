@@ -8,12 +8,12 @@ from typing import Any
 
 import pytest
 
+from sentinel.core.errors import LimitReachedError
 from sentinel.evidence.collect import collect_all
 from sentinel.evidence.items import EvidenceItem, EvidenceKind, Window
 from sentinel.evidence.recording import RecordedSource, Recording
 from sentinel.investigations.causes import MEANINGS, Cause
 from sentinel.investigations.diagnosis import (
-    MAX_ATTEMPTS,
     MAX_EXPLANATION_LENGTH,
     SYSTEM_PROMPT,
     Answer,
@@ -24,6 +24,7 @@ from sentinel.investigations.diagnosis import (
     diagnose,
     judge,
 )
+from sentinel.investigations.limits import DEFAULT_LIMITS
 from sentinel.llm.provider import ModelReply
 from sentinel.llm.scripted import ScriptedModel
 
@@ -152,13 +153,16 @@ def test_a_refused_answer_is_corrected_and_both_are_counted() -> None:
 
 
 def test_it_gives_up() -> None:
-    model = ScriptedModel(*["nonsense"] * (MAX_ATTEMPTS + 1))
+    model = ScriptedModel(*["nonsense"] * (DEFAULT_LIMITS.questions + 1))
     found, attempts = ask(model)
-    assert (found, len(attempts)) == (None, MAX_ATTEMPTS)
+    assert (found, len(attempts)) == (None, DEFAULT_LIMITS.questions)
 
 
 def test_it_does_not_ask_when_there_is_no_time_for_an_answer() -> None:
-    assert ask(ScriptedModel(answer()), seconds=1) == (None, [])
+    model = ScriptedModel(answer())
+    with pytest.raises(LimitReachedError, match="time"):
+        ask(model, seconds=1)
+    assert model.prompts == []
 
 
 @pytest.mark.parametrize(

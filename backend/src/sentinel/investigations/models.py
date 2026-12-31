@@ -1,6 +1,7 @@
 """Database tables for investigations, their evidence and the causes that were proposed."""
 
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID, uuid4
 
@@ -9,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -35,6 +37,7 @@ class EndReason(StrEnum):
     SOURCE_UNAVAILABLE = "evidence_source_unavailable"
     MODEL_UNAVAILABLE = "model_unavailable"
     ANSWER_REFUSED = "answer_refused"  # no answer from the model passed the checks in time
+    LIMIT_REACHED = "limit_reached"  # one more question could have gone past a limit
     INTERRUPTED = "interrupted"  # the worker stopped, or took too long
     INTERNAL_ERROR = "internal_error"
 
@@ -174,5 +177,6 @@ class ModelCall(Base):
     input_tokens: Mapped[int] = mapped_column()
     output_tokens: Mapped[int] = mapped_column()
     milliseconds: Mapped[int] = mapped_column()
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 6), default=Decimal(0))
     refused: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

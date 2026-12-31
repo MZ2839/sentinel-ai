@@ -2,6 +2,7 @@
 
 import re
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
@@ -75,7 +76,12 @@ def an_investigation(cause: str = "worker_paused", explanation: str = "See E2.")
         hypotheses=[Hypothesis(rank=1, cause=cause, explanation=explanation, citations=[citation])],
         model_calls=[
             ModelCall(
-                model="a-model", input_tokens=5000, output_tokens=200, milliseconds=1500, refused=r
+                model="a-model",
+                input_tokens=5000,
+                output_tokens=200,
+                milliseconds=1500,
+                cost_usd=Decimal(0),
+                refused=r,
             )
             for r in ("It was cut off.", "It cited E9.", None)
         ],
@@ -153,6 +159,14 @@ def test_a_diagnosis_is_quoted_with_its_evidence_and_its_limits() -> None:
         "Questions to the model `a-model`: 3. Answers that were refused by the checks: 2." in text
     )
     assert "It read 15,000 tokens and wrote 600, in 4.5 seconds." in text
+    assert "cost" not in text  # a local model has none
+
+
+def test_what_an_external_model_cost_is_shown() -> None:
+    found = an_investigation()
+    for call in found.model_calls:
+        call.cost_usd = Decimal("0.034")
+    assert "The estimated cost was US$0.1020." in render(an_incident(), [], [found], [], NOW)
 
 
 def test_a_cause_that_has_left_the_list_can_still_be_read() -> None:

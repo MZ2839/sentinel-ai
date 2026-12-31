@@ -8,6 +8,7 @@ import json
 import re
 import time
 from collections.abc import Callable, Sequence
+from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, NamedTuple
 
@@ -15,14 +16,12 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 from sentinel.evidence.items import EvidenceItem, EvidenceKind, label
 from sentinel.investigations.causes import MEANINGS, Cause
+from sentinel.investigations.limits import DEFAULT_LIMITS, Limits, Spending
 from sentinel.llm.provider import ModelProvider, ModelReply
 
 # Raise this whenever the words below change, so that results can be compared fairly.
 PROMPT_VERSION = 2
-MAX_ATTEMPTS = 3
 MAX_EXPLANATION_LENGTH = 1_500
-# Too little time for any answer, so asking again would only waste it.
-MIN_SECONDS = 5.0
 
 SYSTEM_PROMPT = """\
 You find the cause of faults in a company's computer systems. You are given a report from a person \
@@ -76,6 +75,7 @@ class Attempt(NamedTuple):
     input_tokens: int
     output_tokens: int
     milliseconds: int
+    cost_usd: Decimal  # an estimate from the price list. A local model costs nothing.
     refused: str | None
 
 
@@ -85,14 +85,17 @@ def diagnose(
     items: Sequence[EvidenceItem],
     seconds_left: Callable[[], float],
     record: Callable[[Attempt], None],
+    limits: Limits = DEFAULT_LIMITS,
 ) -> Answer | None:
-    """Return an answer that passed every check, or None if there was none in time."""
+    """Return an answer that passed every check, or None if the model never gave one.
+
+    Raise LimitReachedError before a question that could go past a limit.
+    """
     prompt = build_prompt(report, items)
     correction = ""
-    for _ in range(MAX_ATTEMPTS):
-        seconds = seconds_left()
-        if seconds < MIN_SECONDS:
-            return None
+    spending = Spending(model, limits, seconds_left)
+    for _ in range(limits.questions):
+        seconds = spending.allow(SYSTEM_PROMPT, prompt, correction)
         began = time.monotonic()
         reply = model.ask(SYSTEM_PROMPT, prompt + correction, Answer.model_json_schema(), seconds)
         milliseconds = round((time.monotonic() - began) * 1000)
@@ -105,6 +108,7 @@ def diagnose(
                 reply.input_tokens,
                 reply.output_tokens,
                 milliseconds,
+                spending.add(reply),
                 refused,
             )
         )

@@ -67,6 +67,8 @@ def describe(about: Mapping[str, Any], runs: Sequence[Run], labels: Mapping[str,
                 cells = [f"full and {name}", pair.only_first, pair.only_second]
                 lines.append(f"| {' | '.join(map(str, cells))} | {pair.p_value:.2f} |")
 
+    if cost := sum(run.cost_usd for run in runs):
+        lines += ["", f"Estimated cost of all answers: US${cost:.2f}."]
     if misses := sum(run.misses for run in runs):
         lines += ["", f"**Evidence was asked for {misses} times that is not in the recordings.**"]
     return "\n".join(lines) + "\n"

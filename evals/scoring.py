@@ -35,6 +35,7 @@ class Run(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     milliseconds: int = 0
+    cost_usd: float = 0
 
     @property
     def harmful(self) -> bool:
