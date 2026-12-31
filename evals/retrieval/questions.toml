@@ -5,10 +5,10 @@
 # words     "same" if it uses the runbook's own words, and "other" if it does not. Half are of each
 #           kind, because keyword search is good at the first and vector search at the second.
 # runbook   the one that answers it
-# section   the heading of the part that answers it, or "" for the part before the first heading
+# section   the heading of the part that answers it
 #
 # Each current runbook has two, except notifier-emails-stopped. Its advice does not work, so nobody
-# needs it. The seven development cases with a fault are searched as well. See ../retrieval.py.
+# needs it. The seven development cases with a fault are searched as well. See ../compare_searches.py.
 
 [[questions]]
 question = "What does a normal request_finished line look like for the bookings API?"
