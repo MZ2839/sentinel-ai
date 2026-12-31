@@ -33,11 +33,11 @@ Cases made close together share some of their history. They always stay in the s
 
 ## How the answers were chosen
 
-They were written before the held-out cases were recorded and before anything was scored. A label chosen after seeing a result tends to agree with it. Claude wrote them at the developer's request, and the developer has not reviewed them yet. To review one, or to write a new one:
+They were written before the held-out cases were recorded and before anything was scored. A label chosen after seeing a result tends to agree with it. Claude wrote them at the developer's request. It read them all again on 31 December 2026, before any held-out case was scored, and the developer left the open questions to it. No second person has checked them, so they are weaker than labels from two people. To review one, or to write a new one:
 
 1. Read the case, then the fault's file in [`scenarios/`](../scenarios/README.md).
 2. Choose from the list in [`causes.py`](../backend/src/sentinel/investigations/causes.py), or write `none` if nothing is wrong with the company's systems.
-3. The answer is the cause of **what the report describes, at the moment the evidence was taken**. An earlier fault that has nothing to do with the report is not the answer.
+3. The answer is **what is still wrong, for the thing that the report describes, when the evidence was taken**. If it has been put right, the answer is `none`, even when an earlier fault explains the report.
 4. Use `also_accept` only if you would defend the other cause to an interviewer. Each entry makes the test easier.
 5. Give the reason in one sentence.
 
@@ -46,9 +46,9 @@ Most are quick. These are open to argument:
 | Case | Question | Chosen | The case against it |
 |---|---|---|---|
 | `kp-q2` cases | One bad message arrives, and the worker crashes on it. Is the fault in the message or in the code? | `malformed_message` | A good worker would set a bad message aside, so the code is weak too. No cause in the list says that, because `bad_release` needs a new version. |
-| `dev-10` | Nothing is wrong now, but some earlier emails were deleted. Does the report ask about those? | `none` | Those customers are still without an email, so something is still wrong for them. |
-| `dev-09` | The pause is over, but it does explain what the report describes. | `none` | Raised by the first run, in which the model explained the pause correctly. The label was not changed after seeing that. |
-| `held-10` | A pause came first, and then the waiting emails were deleted. Which one explains the report? | `messages_lost` | Without the pause, no emails would have been waiting. |
+| `dev-10` | Nothing is wrong now, but some earlier emails were deleted. Does the report ask about those? | `none`, and `messages_lost` is also accepted | Accepting two answers makes the case easier. |
+| `dev-09`, `held-05` | The pause is over, but it does explain what the report describes. | `none` | The model explains the pause in `dev-09` correctly and is still marked wrong. But `worker_paused` leads to a repair that changes nothing. The label was not changed after seeing that. |
+| `held-10` | A pause came first, and then the waiting emails were deleted. Which one explains the report? | `messages_lost` | Without the pause, no emails would have been waiting. The rules cannot give this answer at all, so the case favours the model. |
 
 ## How answers will be scored
 

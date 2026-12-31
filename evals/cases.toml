@@ -140,7 +140,7 @@ split = "held-out"
 setup = "kp-q3 started 4 minutes earlier. kp-q2 had been reset 12 minutes before that."
 title = "Confirmations take minutes to arrive"
 description = """
-A customer at the counter waited three minutes for the booking email. Yesterday it was instant. \
+A customer at the counter waited two minutes for the booking email. Yesterday it was instant. \
 The email did come in the end."""
 
 [[cases]]

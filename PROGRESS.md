@@ -56,11 +56,18 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | Step | State |
 |---|---|
 | 1. Twenty cases, half of them kept aside | Written. See [evals/README.md](evals/README.md). |
-| 2. The right answer for each case | Written by Claude at the developer's request, before any scoring. Not reviewed by the developer. |
+| 2. The right answer for each case | Written by Claude at the developer's request, before any scoring, and read again by Claude on 31 December 2026. No second person has checked them. |
 | 3. Recordings | Development: done. Held out: not made. They need 6 hours 51 minutes, unattended. |
 | 4. Runner, scorer and baselines | Implemented and tested. Not merged. See [the guide](docs/learning/phase-8-evaluation.md). |
 
 ## Test results
+
+31 December 2026, a second reading of the answers, before any held-out case was scored:
+
+- **No main answer changed.** The developer left the open questions to Claude, which also wrote the answers, so this is not an independent check.
+- `dev-10` now also accepts `messages_lost`. The report asks whether anything is still wrong, and several hundred emails really were deleted. **This label was changed after the case had been scored**, on the developer's instruction to do what is best, because its reason overlooked that question. No saved score changes, because no answer in any results file named that cause first.
+- The rule for choosing an answer contradicted two of them. It asked for the cause of what the report describes, which for `dev-09` and `held-05` is a pause that has ended. It now asks what is still wrong. Both answers stay `none`.
+- The report of `held-02` said that a customer waited three minutes. Four minutes into that surge, the longest finished wait is about two, so the report now says two. Its evidence is not affected.
 
 30 December 2026, a change to the checks, scored on the development cases:
 
@@ -223,7 +230,7 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
-2. **Developer:** review the labels in [evals/answers.toml](evals/answers.toml) before the held-out cases are scored, starting with those that [evals/README.md](evals/README.md) calls open to argument.
+2. **Developer:** read the eight answers that [evals/README.md](evals/README.md) calls open to argument before the held-out cases are scored. Claude has decided them for now, and a person who did not write them would be a better judge.
 3. Record the held-out cases on a night when the computer can stay awake. They are not scored until the diagnosis is final.
 4. Be careful with more tuning: five versions have been compared on the same ten cases, so small gains may be luck.
 5. Decide what the model is for. Rules could answer first, with the model for what they do not know. That can only be judged on faults that the rules were not written for, which arrive with the next three faults.

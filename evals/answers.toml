@@ -1,6 +1,7 @@
 # The right answer for each case. Claude wrote these on 29 December 2026 at the developer's request,
-# before the held-out cases were recorded and before any case was scored. The developer has not
-# reviewed them yet. README.md explains how they were chosen.
+# before the held-out cases were recorded and before any case was scored. Claude read them again on
+# 31 December 2026, before any held-out case was scored, and the developer left the open questions
+# to it. No second person has checked them. README.md explains how they were chosen.
 #
 # cause        one name from backend/src/sentinel/investigations/causes.py, or "none"
 # also_accept  other causes that count as right. Usually empty.
@@ -70,10 +71,11 @@ unusual only because it is settling."""
 
 [dev-10]
 cause = "none"
-also_accept = []
+also_accept = ["messages_lost"]
 why = """
-The report asks whether the unreliable period is over, and it is. Some earlier emails were \
-deleted, but the report does not ask about missing ones."""
+The unreliable period is over, and new emails arrive at once. The report also asks whether \
+anything is still wrong, and the emails that the resets deleted never came, so saying that is \
+right too."""
 
 [held-01]
 cause = "malformed_message"
