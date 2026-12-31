@@ -31,6 +31,9 @@ NEEDED = {
     "kp-q1": "notifier-pausing",
     "kp-q2": "notifier-bad-messages",
     "kp-q3": "notifier-capacity",
+    "kp-a1": "bookings-api-restarting",
+    "kp-a2": "address-lookup-supplier",
+    "kp-a3": "bookings-api-settings",
 }
 UNRELATED = {"database-backups", "depot-label-printers", "website-tracking-page"}
 

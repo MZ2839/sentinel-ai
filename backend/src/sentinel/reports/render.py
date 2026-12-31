@@ -14,7 +14,7 @@ from sentinel.incidents.state_machine import Actor, IncidentStatus
 from sentinel.investigations.causes import MEANINGS, Cause
 from sentinel.investigations.diagnosis import Outcome
 from sentinel.investigations.models import Hypothesis, Investigation, InvestigationStatus
-from sentinel.remediation.checks import CHECKS
+from sentinel.remediation.checks import TITLES
 from sentinel.remediation.models import (
     ExecutionStatus,
     RemediationExecution,
@@ -46,8 +46,6 @@ _EXECUTIONS = {
     ExecutionStatus.FAILED: "It was **not carried out**.",
     ExecutionStatus.UNKNOWN: "It **may or may not** have been carried out.",
 }
-
-_CHECK_TITLES = {check.key: check.title for checks in CHECKS.values() for check in checks}
 
 
 def render(
@@ -211,7 +209,7 @@ def _execution(execution: RemediationExecution) -> list[str]:
     if execution.verifications:
         rows = [
             (
-                _CHECK_TITLES.get(each.check_key, f"`{each.check_key}`"),
+                TITLES.get(each.check_key, f"`{each.check_key}`"),
                 ", ".join(f"{value:g}" for value in each.observed) or "Nothing",
                 "Yes" if each.passed else "**No**",
             )

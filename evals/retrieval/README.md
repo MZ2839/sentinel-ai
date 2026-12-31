@@ -10,7 +10,7 @@ Three ways to find the runbook that somebody needs, on the same questions:
 
 ## Questions
 
-29 in total. 22 are in `questions.toml`, half in the runbook's own words and half in other words. The other seven are the development cases that have a fault, searched with the words that Sentinel really uses: the report and whatever is unusual in the metrics and logs. The held-out cases are not touched.
+35 in total. 28 are in `questions.toml`, half in the runbook's own words and half in other words. The other seven are the development cases that have a fault, searched with the words that Sentinel really uses: the report and whatever is unusual in the metrics and logs. The held-out cases are not touched.
 
 ## What is measured
 
@@ -23,13 +23,15 @@ Three ways to find the runbook that somebody needs, on the same questions:
 
 Keyword search is already built, needs no model and gives the same answer each time. Something else replaces it only if both of these are true:
 
-1. It has the needed runbook in the first three for **at least four more** of the 29 questions.
+1. It has the needed runbook in the first three for **at least five more** of the 35 questions.
 2. It returns the needed runbook for **every** development case for which keyword search does.
 
-**Prediction:** keyword search has 19 of 29 in the first three, vector search 24 and hybrid 24. The gain is expected in the questions with other words, and not in the incidents, because their search words include log lines that match the runbooks exactly.
+**Prediction:** keyword search has 23 of 35 in the first three, vector search 29 and hybrid 29. The gain is expected in the questions with other words, and not in the incidents, because their search words include log lines that match the runbooks exactly.
+
+**Changed before any result:** the first version of this page had 29 questions and asked for four more. Three useful runbooks were then added for new faults, with two questions each, so the limit went up in proportion.
 
 ## Limits
 
 - One author wrote the runbooks, the questions and the answers. "Other words" are only as different as that author made them.
-- 12 runbooks can be searched. With hundreds, all three methods would find it harder, and not equally so.
+- 16 runbooks can be searched. With hundreds, all three methods would find it harder, and not equally so.
 - Half of the questions are in other words by design. The share in real life is not known, so the totals depend on that choice. Read the two halves separately.

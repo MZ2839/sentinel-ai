@@ -1,12 +1,13 @@
-"""Plays the sessions in cases.toml and records the held-out cases. From the project folder:
+"""Plays the sessions in cases.toml and records their cases. From the project folder:
 
 uv run --project backend python -m evals.sessions --rehearse    # minutes, and saves nothing
-uv run --project backend python -m evals.sessions               # about two hours
+uv run --project backend python -m evals.sessions               # up to two hours
 
 Every session gets its own copy of the simulated company, so all of them can run at once without
 sharing any history. The copies are removed afterwards. The computer has to stay awake.
 
-This never asks a model and never scores anything. A held-out case may only be scored once.
+Sessions whose cases all have a recording are left out. This never asks a model and never scores
+anything. A held-out case may only be scored once.
 """
 
 import argparse
@@ -26,15 +27,16 @@ import httpx2
 from evals.cases import FOLDER, ROOT, load_cases
 from evals.record import record
 from sentinel.evidence.sources import LiveSource
+from sentinel.remediation.catalogue import Action
 
 REHEARSAL_SPEED = 50
 SETTLE_SECONDS = 180  # how long to wait for a healthy system before giving up
 
-# Run inside the repair service, which already holds the token. This is the repair Sentinel uses.
+# Run inside the repair service, which already holds the token. Sentinel asks for repairs this way.
 _REPAIR = """
-import os, httpx2
+import os, sys, httpx2
 headers = {"Authorization": "Bearer " + os.environ["OPS_TOKEN"]}
-reply = httpx2.post("http://127.0.0.1:8200/actions/resume_worker", headers=headers)
+reply = httpx2.post(f"http://127.0.0.1:8200/actions/{sys.argv[1]}", headers=headers)
 print(reply.raise_for_status().text)
 """
 
@@ -93,8 +95,8 @@ class Company:
     def fault(self, *arguments: str) -> str:
         return self.compose("exec", "-T", "fault-injector", "fault", *arguments)
 
-    def repair(self) -> str:
-        return self.compose("exec", "-T", "ops-control", "python", "-c", _REPAIR)
+    def repair(self, action: Action) -> str:
+        return self.compose("exec", "-T", "ops-control", "python", "-c", _REPAIR, action)
 
     def failing(self, conditions: list[dict[str, Any]]) -> list[str]:
         """Return the conditions that do not hold now. No data never counts as holding."""
@@ -145,7 +147,7 @@ def play(session: Session, company: Company, folder: Path, speed: int) -> None:
             expected = _conditions(active, "symptoms") if active else baseline
             say(f"{value} recorded, not as expected: {company.failing(expected) or 'nothing'}")
         elif step == "repair":
-            say(f"repaired: {company.repair()}")
+            say(f"repaired: {company.repair(Action(value or Action.RESUME_WORKER))}")
             active = None
         elif step == "reset":
             company.fault("reset")

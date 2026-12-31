@@ -95,7 +95,7 @@ def temporary_runbooks(database_url: str) -> Generator[Session]:
 def gather(case: Case, session: Session | None) -> Material:
     recording = case.read_recording()
     source, window = RecordedSource(recording), Window.ending(recording.ended_at)
-    items = collect_all(source, window)
+    items = collect_all(source, window, recording.metrics)
     runbooks = collect_runbooks(session, case.report, items) if session else []
     by_rules = diagnose_by_rules(source, window)
     return Material(case, items, runbooks, by_rules, len(source.misses))

@@ -254,6 +254,14 @@ See [the guide](docs/learning/phase-7-limits.md).
 | Ollama 0.40.26 on Windows, with `ministral-3:14b` (9.1 GB) | Working. Cloud features are off (`OLLAMA_NO_CLOUD=1`). It listens on this computer only, and containers reach it through `host.docker.internal`. It starts with Windows. |
 | Node | Not installed. Needed in Phase 6. |
 
+## Where work stopped on 31 December 2026
+
+Everything is on local branches in the worktree `sentinel-ai-report`: `model-limits` (finished), `api-faults` and `web` (both unfinished). None of the three is pushed.
+
+- `api-faults`: three faults that make bookings slow or fail, two repairs, runbooks, and 20 more evaluation cases with answers. Never run in containers. About 46 unit tests fail because the recordings do not exist yet: seven in `backend/tests/recordings/` and those of the new cases (`python -m evals.sessions`, about two hours). The image `kookaburra-parcels` has to be built again first.
+- `web`: sign-in, list and incident page, with 20 passing tests. Never tried in a browser or against the real API. Its container has not been built, and the end-to-end test, the Compose service and the CI job are missing.
+- Not started: the search comparison (needs `embeddinggemma`) and the five live runs with the written report.
+
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).

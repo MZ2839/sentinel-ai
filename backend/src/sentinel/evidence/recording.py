@@ -20,6 +20,12 @@ class Recording(BaseModel):
     counts: dict[str, list[EventCount]] = {}
     lines: dict[str, list[LogLine]] = {}
 
+    @property
+    def metrics(self) -> list[Metric]:
+        """Those in the catalogue at the time. "No data" for a newer one would be misleading."""
+        asked = {key.rsplit(" | ", 1)[-1] for key in self.points}
+        return [metric for metric in Metric if metric in asked]
+
 
 class Recorder:
     """Passes each question on to another source, and keeps the answer."""

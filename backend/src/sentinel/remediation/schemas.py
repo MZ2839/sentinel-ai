@@ -4,9 +4,10 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from sentinel.incidents.schemas import Note, PersonOut
+from sentinel.remediation.checks import TITLES
 from sentinel.remediation.models import Decision, ExecutionStatus, RequestStatus
 
 
@@ -36,6 +37,12 @@ class VerificationOut(BaseModel):
     check_key: str
     observed: list[float]
     passed: bool
+
+    @computed_field
+    @property
+    def title(self) -> str:
+        """The key itself for a check that has left the catalogue since."""
+        return TITLES.get(self.check_key, self.check_key)
 
 
 class ExecutionOut(BaseModel):

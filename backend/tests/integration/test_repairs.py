@@ -17,7 +17,7 @@ from sentinel.core.errors import EvidenceSourceError, RepairNotDoneError, Repair
 from sentinel.evidence.catalogue import Metric, Service
 from sentinel.evidence.sources import EventCount, LogLine, Period, Point
 from sentinel.remediation.catalogue import Action
-from sentinel.remediation.checks import FIRST_CHECK, STEP, TIME_LIMIT
+from sentinel.remediation.checks import STEP, TIME_LIMIT, first_check
 from sentinel.remediation.models import RemediationExecution, RemediationRequest
 from sentinel.remediation.run import measure_repairs, repair_next
 from sentinel.remediation.service import (
@@ -26,6 +26,8 @@ from sentinel.remediation.service import (
     give_up_on_interrupted,
     record_done,
 )
+
+FIRST_CHECK = first_check(Action.RESUME_WORKER)
 
 pytestmark = pytest.mark.integration
 

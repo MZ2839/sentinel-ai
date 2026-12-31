@@ -8,8 +8,9 @@ import httpx2
 import pytest
 
 from evals import sessions
-from evals.cases import Split, load_cases
+from evals.cases import ROOT, load_cases
 from evals.sessions import Company, Session, load_sessions, play, play_all
+from sentinel.remediation.catalogue import Action
 
 QUEUE = {"description": "The queue is short", "source": "prometheus", "query": "queue", "below": 50}
 ERRORS = {"description": "There are errors", "source": "loki", "query": "errors", "above": 0}
@@ -27,8 +28,8 @@ class StandIn(Company):
         self.asked.append(" ".join(arguments[:1] if arguments[0] != "exec" else arguments[2:]))
         return ""
 
-    def repair(self) -> str:
-        self.asked.append("repair")
+    def repair(self, action: Action) -> str:
+        self.asked.append(f"repair {action}")
         return ""
 
     def failing(self, conditions: list[dict[str, Any]]) -> list[str]:
@@ -53,9 +54,26 @@ def replies(value: float | None) -> Callable[[httpx2.Request], httpx2.Response]:
     return lambda request: httpx2.Response(200, json={"data": {"result": result}})
 
 
-def test_the_sessions_make_every_held_out_case() -> None:
+def test_the_sessions_make_every_case_that_has_no_other_recording() -> None:
     made = [case for session in load_sessions() for case in session.cases]
-    assert sorted(made) == [case.id for case in load_cases(Split.HELD_OUT)]
+    older = {"dev-05", "dev-07"}  # made by hand, before there were sessions
+    assert sorted(made) == [c.id for c in load_cases() if not c.at and c.id not in older]
+
+
+def test_no_session_mixes_the_halves() -> None:
+    """Cases of one session share their history, so a mixed one would give answers away."""
+    split = {case.id: case.split for case in load_cases()}
+    for session in load_sessions():
+        assert len({split[case] for case in session.cases}) == 1, session.id
+
+
+def test_every_step_can_be_played() -> None:
+    faults = {path.stem for path in (ROOT / "scenarios").glob("kp-*.toml")}
+    for session in load_sessions():
+        for step, value in session.steps:
+            assert step in {"wait", "start", "case", "repair", "reset"}
+            assert step != "start" or value in faults
+            assert step != "repair" or not value or value in set(Action)
 
 
 def test_no_case_can_look_back_to_the_moment_its_company_started() -> None:
@@ -68,6 +86,7 @@ def test_no_case_can_look_back_to_the_moment_its_company_started() -> None:
 
 def test_the_steps_are_played_in_order(tmp_path: Path, slept: list[float]) -> None:
     steps = [("wait", "75"), ("start", "kp-q1"), ("wait", "2"), ("case", "a"), ("repair", "")]
+    steps += [("repair", "restart_api")]
     company = StandIn()
     play(Session("s", [*steps, ("case", "b"), ("reset", "")]), company, tmp_path, speed=1)
     assert company.asked == [
@@ -75,7 +94,8 @@ def test_the_steps_are_played_in_order(tmp_path: Path, slept: list[float]) -> No
         "up",
         "fault-injector fault reset",
         "fault-injector fault start kp-q1",
-        "repair",
+        "repair resume_worker",
+        "repair restart_api",
         "fault-injector fault reset",
         "down",
     ]

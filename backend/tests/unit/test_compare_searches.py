@@ -43,7 +43,7 @@ def test_every_question_has_an_answer_that_can_be_found() -> None:
 
 def test_each_useful_runbook_has_one_question_of_each_kind() -> None:
     kinds = sorted((each.runbook, each.words) for each in load_questions())
-    useful = sorted(RUNBOOKS.keys() - {"notifier-emails-stopped"})
+    useful = sorted(RUNBOOKS.keys() - {"notifier-emails-stopped", "bookings-api-first-aid"})
     assert kinds == [(slug, words) for slug in useful for words in ("other", "same")]
 
 
@@ -96,16 +96,16 @@ def places(method: Method, group: Group, *found: int | None) -> list[Found]:
 @pytest.mark.parametrize(
     ("questions", "incident", "expected"),
     [
-        ([1, 1, 3, 3], 6, True),
-        ([1, 1, 3, 4], 6, False),  # only three more
-        ([1, 1, 1, 1], None, False),  # four more, but it lost an incident
+        ([1, 1, 2, 3, 3], 6, True),
+        ([1, 1, 2, 3, 4], 6, False),  # only four more
+        ([1, 1, 1, 1, 1], None, False),  # five more, but it lost an incident
     ],
 )
 def test_the_rule_for_replacing_keyword_search(
     questions: list[int | None], incident: int | None, expected: bool
 ) -> None:
     found = [
-        *places(Method.KEYWORD, Group.OTHER, None, None, 4, 6),
+        *places(Method.KEYWORD, Group.OTHER, None, None, 4, 5, 6),
         *places(Method.KEYWORD, Group.INCIDENT, 5),
         *places(Method.VECTOR, Group.OTHER, *questions),
         *places(Method.VECTOR, Group.INCIDENT, incident),

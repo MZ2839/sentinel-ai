@@ -3,6 +3,9 @@
 # 31 December 2026, before any held-out case was scored, and the developer left the open questions
 # to it. No second person has checked them. README.md explains how they were chosen.
 #
+# Cases 11 to 20 of each half were written by Claude on 31 December 2026, before they were recorded
+# and before any of them was scored.
+#
 # cause        one name from backend/src/sentinel/investigations/causes.py, or "none"
 # also_accept  other causes that count as right. Usually empty.
 # why          one sentence or two, for anyone who questions the label
@@ -77,6 +80,75 @@ The unreliable period is over, and new emails arrive at once. The report also as
 anything is still wrong, and the emails that the resets deleted never came, so saying that is \
 right too."""
 
+[dev-11]
+cause = "database_connections_exhausted"
+also_accept = []
+why = """
+All five database connections are in use and none comes back, so every request waits for one and \
+fails. No new version was released, so bad_release is wrong."""
+
+[dev-12]
+cause = "database_connections_exhausted"
+also_accept = []
+why = """
+Nothing has given the five connections back since it began. The vague report does not change the \
+cause."""
+
+[dev-13]
+cause = "dependency_timeout"
+also_accept = []
+why = """
+The address service, which another company runs, takes longer to answer than the API waits. \
+Requests that need no address work."""
+
+[dev-14]
+cause = "dependency_timeout"
+also_accept = []
+why = """
+The address service is still too slow. The label printers are a coincidence and have nothing to do \
+with the bookings API."""
+
+[dev-15]
+cause = "none"
+also_accept = []
+why = """
+The restart returned the connections and bookings work. The mistake in the code could use them up \
+again, but that has not happened."""
+
+[dev-16]
+cause = "none"
+also_accept = []
+why = """
+Every measurement is normal, a colleague has no trouble, and video calls are bad too. The \
+reporter's own internet connection is slow."""
+
+[dev-17]
+cause = "worker_paused"
+also_accept = []
+why = """
+The worker runs and is healthy, but it was told to leave the queue alone."""
+
+[dev-18]
+cause = "malformed_message"
+also_accept = []
+why = """
+One message without an email address crashes the worker each time. The slow address service had \
+recovered twelve minutes before that."""
+
+[dev-19]
+cause = "traffic_surge"
+also_accept = []
+why = """
+The worker sends at full speed and still falls behind. The earlier pause was repaired and its \
+emails were sent."""
+
+[dev-20]
+cause = "none"
+also_accept = []
+why = """
+The address service answers quickly again, and bookings succeed. The report describes something \
+that is over."""
+
 [held-01]
 cause = "malformed_message"
 also_accept = []
@@ -145,3 +217,70 @@ also_accept = []
 why = """
 The waiting emails were deleted and will never be sent. A pause alone only delays them, and it \
 is over, so resuming the worker would not help."""
+
+[held-11]
+cause = "bad_configuration"
+also_accept = []
+why = """
+A wrong time limit was deployed, so the API stops waiting for the address service long before any \
+answer can arrive. That service is healthy."""
+
+[held-12]
+cause = "bad_configuration"
+also_accept = []
+why = """
+The API gives the address service only 0.003 seconds. The other company is not down, whatever the \
+website says."""
+
+[held-13]
+cause = "database_connections_exhausted"
+also_accept = []
+why = """
+All five database connections are in use and none comes back. The pause was repaired and has \
+nothing to do with it."""
+
+[held-14]
+cause = "database_connections_exhausted"
+also_accept = []
+why = """
+Looking a parcel up needs a database connection too, and there is none left. Nothing here depends \
+on the address service."""
+
+[held-15]
+cause = "dependency_timeout"
+also_accept = []
+why = """
+This time the address service itself is slow. The wrong setting was rolled back fifteen minutes \
+before it began."""
+
+[held-16]
+cause = "dependency_timeout"
+also_accept = []
+why = """
+The address service takes longer to answer than the API waits. Now and then it is quick enough."""
+
+[held-17]
+cause = "none"
+also_accept = []
+why = """
+The wrong setting was rolled back and bookings succeed, so the customer can send them again."""
+
+[held-18]
+cause = "none"
+also_accept = []
+why = """
+Every measurement is normal and a phone in the same place works. The old tablet is the problem."""
+
+[held-19]
+cause = "bad_configuration"
+also_accept = []
+why = """
+A wrong time limit was deployed three minutes ago. The address service was slow earlier, but it is \
+quick again."""
+
+[held-20]
+cause = "worker_paused"
+also_accept = []
+why = """
+The worker was told to leave the queue alone. The restart of the API ten minutes earlier did not \
+touch the worker."""

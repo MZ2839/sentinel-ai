@@ -37,7 +37,7 @@ EMBEDDING_MODEL = "embeddinggemma"
 # the value from the paper that introduced it, and it was not tuned here.
 FUSION_CONSTANT = 60
 FIRST = 3
-MORE_NEEDED = 4  # written in the README before any result
+MORE_NEEDED = 5  # written in the README before any result
 
 # The runbook that the right response to each fault needs. The same as in test_runbook_search.py.
 NEEDED = {

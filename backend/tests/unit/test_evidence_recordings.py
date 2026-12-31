@@ -36,6 +36,27 @@ EXPECTED: dict[str, dict[Metric, set[Verdict]]] = {
         Metric.EMAIL_DELAY: {Verdict.HIGHER},
         Metric.QUEUE_LENGTH: {Verdict.HIGHER},
     },
+    "kp-a1": {  # no database connection left
+        Metric.BOOKING_RATE: {Verdict.LOWER},
+        Metric.EMAIL_RATE: {Verdict.LOWER},
+        Metric.EMAIL_DELAY: {Verdict.MISSING},
+        Metric.API_ERROR_SHARE: {Verdict.HIGHER},
+        Metric.API_RESPONSE_TIME: {Verdict.HIGHER},
+        Metric.DATABASE_CONNECTIONS: {Verdict.HIGHER},
+    },
+    "kp-a2": {  # the address service is slow
+        Metric.BOOKING_RATE: {Verdict.LOWER},
+        Metric.EMAIL_RATE: {Verdict.LOWER},
+        Metric.API_ERROR_SHARE: {Verdict.HIGHER},
+        Metric.API_RESPONSE_TIME: {Verdict.HIGHER},
+        Metric.ADDRESS_LOOKUP_TIME: {Verdict.HIGHER},
+    },
+    "kp-a3": {  # the API stops waiting too early, so it fails quickly
+        Metric.BOOKING_RATE: {Verdict.LOWER},
+        Metric.EMAIL_RATE: {Verdict.LOWER},
+        Metric.EMAIL_DELAY: {Verdict.MISSING},
+        Metric.API_ERROR_SHARE: {Verdict.HIGHER},
+    },
 }
 
 
@@ -96,3 +117,12 @@ def test_a_question_that_was_not_recorded_is_counted() -> None:
     source = RecordedSource(recording.model_copy(update={"points": {}}))
     collect_all(source, Window.ending(recording.ended_at))
     assert len(source.misses) == 2 * len(Metric)
+
+
+def test_an_old_recording_says_which_metrics_it_knows() -> None:
+    """A metric that was added later is left out. "No data" would look like part of the fault."""
+    new = Recording.model_validate_json((FOLDER / "healthy.json").read_text())
+    old = new.model_copy(
+        update={"points": {k: v for k, v in new.points.items() if "address_lookup" not in k}}
+    )
+    assert set(new.metrics) - set(old.metrics) == {Metric.ADDRESS_LOOKUP_TIME}
