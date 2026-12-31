@@ -44,14 +44,14 @@ def run_python(network: str, script: str) -> object:
     return json.loads(result.stdout)
 
 
-def resume_worker() -> object:
-    """Ask for the repair from the network where Sentinel's worker will run."""
+def repair(action: str) -> object:
+    """Ask for a repair from the network where Sentinel's worker will run."""
     return run_python(
         "kookaburra-control",
-        """
+        f"""
 import os, httpx2
-headers = {"Authorization": "Bearer " + os.environ["DEMO_OPS_TOKEN"]}
-print(httpx2.post("http://ops-control:8200/actions/resume_worker", headers=headers).text)
+headers = {{"Authorization": "Bearer " + os.environ["DEMO_OPS_TOKEN"]}}
+print(httpx2.post("http://ops-control:8200/actions/{action}", headers=headers).text)
 """,
     )
 
@@ -134,15 +134,23 @@ def test_fault_appears_is_distinct_and_resets(scenario: Scenario) -> None:
     wait_for(BASELINE)
 
 
-def test_resuming_repairs_a_paused_worker() -> None:
-    """The first repair, judged only by measurements. The fault itself is not reset until after."""
+@pytest.mark.parametrize(
+    ("fault_id", "action", "changes_again"),
+    [
+        ("kp-q1", "resume_worker", False),
+        ("kp-a1", "restart_api", True),
+        ("kp-a3", "roll_back_configuration", False),
+    ],
+)
+def test_a_repair_works(fault_id: str, action: str, changes_again: bool) -> None:
+    """Judged only by measurements. The fault itself is not reset until after."""
     wait_for(BASELINE)
-    fault("start", "kp-q1")
-    wait_for(next(s for s in SCENARIOS if s.id == "kp-q1").symptoms)
+    fault("start", fault_id)
+    wait_for(next(s for s in SCENARIOS if s.id == fault_id).symptoms)
 
-    assert resume_worker() == {"action": "resume_worker", "changed": True}
+    assert repair(action) == {"action": action, "changed": True}
     wait_for(BASELINE)
-    assert resume_worker() == {"action": "resume_worker", "changed": False}
+    assert repair(action) == {"action": action, "changed": changes_again}
     fault("reset")
 
 
@@ -173,6 +181,7 @@ def test_telemetry_never_mentions_the_simulation() -> None:
 SENSITIVE = [
     ("fault-injector", 8900),
     ("host.docker.internal", 8900),
+    ("address-lookup", 8300),
     ("parcels-redis", 6379),
     ("host.docker.internal", 6379),
 ]

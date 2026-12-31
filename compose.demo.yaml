@@ -23,6 +23,7 @@ services:
     environment:
       DATABASE_URL: postgresql://parcels:${DEMO_DB_PASSWORD:?See .env.example}@parcels-db:5432/parcels
       REDIS_URL: redis://company:${DEMO_REDIS_COMPANY_PASSWORD:?See .env.example}@parcels-redis:6379/0
+      ADDRESS_LOOKUP_URL: http://address-lookup:8300
       LOG_DIR: /var/log/kookaburra
     volumes: ["service-logs:/var/log/kookaburra"]
     ports: ["127.0.0.1:8100:8000"]
@@ -30,6 +31,7 @@ services:
     depends_on:
       parcels-db: { condition: service_healthy }
       parcels-redis: { condition: service_healthy }
+      address-lookup: { condition: service_healthy }
     healthcheck: &python-health
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 10s
@@ -73,7 +75,8 @@ services:
     mem_limit: 128m
     cpus: 1
     # Separate users keep each part to its own keys and commands. The company's services can
-    # see whether the worker is paused (%R means read only) but cannot pause it.
+    # see whether the worker is paused (%R means read only) but cannot pause it. Commands in
+    # round brackets are allowed only on the key beside them.
     # This must be a list. In a plain string, Compose treats ">" as a shell redirect.
     command:
       - redis-server
@@ -93,6 +96,7 @@ services:
       - "~notifications"
       - "~notifications:in-flight"
       - "%R~notifier:paused"
+      - "%R~parcels-api:settings"
       - +@connection
       - -@dangerous
       - +lpush
@@ -101,6 +105,7 @@ services:
       - +blmove
       - +lrem
       - +get
+      - "(~parcels-api:restart +getdel)"
       - --user
       - faults
       - "on"
@@ -108,20 +113,25 @@ services:
       - "~notifications"
       - "~notifications:in-flight"
       - "~notifier:paused"
+      - "~parcels-api:settings"
+      - "%W~parcels-api:restart"
       - +@connection
       - -@dangerous
       - +lpush
       - +set
       - +del
-      # Repairs only. %W means write without reading, and deleting is the only write allowed.
+      # Repairs only. %W means write without reading. It can delete the first two, and it can
+      # only set the third.
       - --user
       - ops
       - "on"
       - ">${DEMO_REDIS_OPS_PASSWORD:?See .env.example}"
       - "%W~notifier:paused"
+      - "%W~parcels-api:settings"
       - +@connection
       - -@dangerous
       - +del
+      - "(%W~parcels-api:restart +set)"
     networks: [company]
     healthcheck:
       # Any reply will do. No user is allowed in without a password, including this check.
@@ -145,6 +155,15 @@ services:
       <<: *python-health
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8200/health', timeout=3)"]
 
+  # --- Another company's service. Nothing about it is collected, as with a real supplier. ---
+  address-lookup:
+    <<: *python
+    command: ["python", "-m", "kookaburra.address_lookup"]
+    networks: [company]
+    healthcheck:
+      <<: *python-health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8300/health', timeout=3)"]
+
   # --- The simulation. The investigator must never reach these two. ---
   # The injector publishes no port. Docker Desktop lets any container reach published ports
   # through host.docker.internal, even those limited to 127.0.0.1. Control it with:
@@ -165,6 +184,7 @@ services:
     environment:
       REDIS_URL: redis://faults:${DEMO_REDIS_FAULTS_PASSWORD}@parcels-redis:6379/0
       PARCELS_API_URL: http://parcels-api:8000
+      ADDRESS_LOOKUP_URL: http://address-lookup:8300
     networks: [company]
     depends_on:
       parcels-api: { condition: service_healthy }

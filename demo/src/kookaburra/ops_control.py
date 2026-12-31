@@ -1,8 +1,9 @@
 """The operations service: a short, fixed list of repairs that Sentinel may ask for.
 
 Each action has its own route and does one thing. Nothing here takes a command, a script or the
-name of a key. Its Redis user can only delete the pause flag, so it could not pause the worker
-even if this code were wrong.
+name of a key. Its Redis user can delete the pause flag and the deployed settings, and leave a
+request for a restart. It could not pause the worker or deploy a setting even if this code were
+wrong.
 
 Replies say what was done and not whether it helped. Only measurements can show that.
 """
@@ -20,6 +21,7 @@ from redis import Redis
 
 from kookaburra.logs import configure_logging
 from kookaburra.messages import PAUSED, connect
+from kookaburra.settings import RESTART, SETTINGS
 
 MIN_TOKEN_LENGTH = 32
 
@@ -56,6 +58,20 @@ def create_app(redis: Redis, token: str) -> FastAPI:
         changed = redis.delete(PAUSED) == 1
         log.info("action_done", action="resume_worker", changed=changed)
         return ActionResult(action="resume_worker", changed=changed)
+
+    @actions.post("/restart_api")
+    def restart_api() -> ActionResult:  # pyright: ignore[reportUnusedFunction]
+        # The API stops itself when it sees this, and Docker starts it again. The request ends
+        # after 30 seconds, so an API that is down now is not restarted a second time later.
+        redis.set(RESTART, "1", ex=30)
+        log.info("action_done", action="restart_api", changed=True)
+        return ActionResult(action="restart_api", changed=True)
+
+    @actions.post("/roll_back_configuration")
+    def roll_back_configuration() -> ActionResult:  # pyright: ignore[reportUnusedFunction]
+        changed = redis.delete(SETTINGS) == 1
+        log.info("action_done", action="roll_back_configuration", changed=changed)
+        return ActionResult(action="roll_back_configuration", changed=changed)
 
     app.include_router(actions)
     return app

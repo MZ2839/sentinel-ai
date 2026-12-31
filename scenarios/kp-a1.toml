@@ -1,0 +1,47 @@
+id = "kp-a1"
+family = "slow-or-failing-api"
+
+[ticket]
+title = "Nobody can book a parcel"
+description = """
+The website thinks for a few seconds and then says that something went wrong. It started a few \
+minutes ago. Tracking a parcel does not work either."""
+severity = "p1"
+
+[answer]
+cause_code = "database_connections_exhausted"
+root_cause = """
+Every one of the API's five database connections is in use and none comes back. A list of parcels \
+for a suburb without any fails, and the API then forgets to return the connection. Five such \
+requests were enough. Each request now waits three seconds for a connection and fails."""
+remediation = "restart_api" # the connections come back, but the mistake in the code stays
+
+[[symptoms]]
+description = "Every database connection is in use"
+source = "prometheus"
+query = 'min_over_time(database_connections_in_use[30s]) / database_connections_limit'
+above = 0.99
+
+[[symptoms]]
+description = "Most requests fail"
+source = "prometheus"
+query = 'sum(rate(http_requests_total{status=~"5.."}[30s])) / sum(rate(http_requests_total[30s]))'
+above = 0.5
+
+[[symptoms]]
+description = "Requests take seconds"
+source = "prometheus"
+query = 'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[30s])))'
+above = 1
+
+[[symptoms]]
+description = "The API says that it waited for a connection"
+source = "loki"
+query = 'sum(count_over_time({service="parcels-api"} | json | event="database_connection_timeout" [1m]))'
+above = 2
+
+[[symptoms]]
+description = "The address service answers quickly"
+source = "prometheus"
+query = 'histogram_quantile(0.95, sum by (le) (rate(address_lookup_seconds_bucket[30s])))'
+below = 0.5
