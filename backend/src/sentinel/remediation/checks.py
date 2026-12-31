@@ -26,6 +26,7 @@ SHORT_QUEUE = 10
 
 class Check(NamedTuple):
     key: str
+    title: str  # for people
     metric: Metric
     holds: Callable[[Sequence[float]], bool]
 
@@ -47,8 +48,8 @@ def _never_stops(readings: Sequence[float]) -> bool:
 
 CHECKS: Mapping[Action, tuple[Check, ...]] = {
     Action.RESUME_WORKER: (
-        Check("queue_drains", Metric.QUEUE_LENGTH, _drains),
-        Check("emails_are_sent", Metric.EMAIL_RATE, _never_stops),
+        Check("queue_drains", "The queue is short or shrinking", Metric.QUEUE_LENGTH, _drains),
+        Check("emails_are_sent", "Emails are being sent", Metric.EMAIL_RATE, _never_stops),
     ),
 }
 
