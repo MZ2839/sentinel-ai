@@ -58,7 +58,7 @@ def lock_incident(session: Session, incident_id: UUID) -> Incident:
     Lock it before anything that belongs to it. If everyone does, nobody waits forever.
     """
     lock = {"key_share": True, "of": Incident}
-    return session.get_one(Incident, incident_id, with_for_update=lock)
+    return session.get_one(Incident, incident_id, with_for_update=lock, populate_existing=True)
 
 
 def list_incidents(session: Session, query: IncidentQuery) -> tuple[Sequence[Incident], int]:

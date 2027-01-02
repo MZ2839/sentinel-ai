@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from sentinel.core.db import storable, utc_now
+from sentinel.core.db import get_locked, storable, utc_now
 from sentinel.core.errors import ConflictError, NotFoundError
 from sentinel.evidence.items import EvidenceItem
 from sentinel.incidents.models import EventType, Incident
@@ -222,7 +222,7 @@ def _escalate(session: Session, incident: Incident, note: str) -> None:
 
 def _lock_running(session: Session, investigation_id: UUID) -> Investigation | None:
     """A slow worker may find that its investigation was given up on. Its result is dropped."""
-    investigation = session.get_one(Investigation, investigation_id, with_for_update=True)
+    investigation = get_locked(session, Investigation, investigation_id)
     if investigation.status is InvestigationStatus.RUNNING:
         return investigation
     session.rollback()

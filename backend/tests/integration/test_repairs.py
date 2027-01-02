@@ -1,6 +1,8 @@
 """Carries out approved repairs with a stand-in for the operations service, and measures them."""
 
+import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -399,6 +401,40 @@ def test_two_workers_never_carry_out_the_same_repair(
         other_worker.execute(text("SELECT id FROM remediation_executions FOR UPDATE"))
         assert not repair_next(session_factory, operations)
     assert operations.asked == []
+
+
+def test_a_result_that_arrives_while_the_worker_is_given_up_on_is_dropped(
+    approver: TestClient, approved: UUID, engine: Engine, session_factory: sessionmaker[Session]
+) -> None:
+    """The slow worker has read "started" already, and has to look again once it may continue."""
+    with session_factory() as session:
+        repair = claim_next(session, utc_now())
+        assert repair is not None
+
+    def record() -> bool:
+        with session_factory() as session:
+            return record_done(session, repair, changed=True)
+
+    with ThreadPoolExecutor(1) as pool, engine.connect() as other_worker:
+        other_worker.execute(text("SELECT id FROM incidents FOR UPDATE"))
+        late = pool.submit(record)
+        wait_until_blocked(engine)
+        other_worker.execute(
+            text("UPDATE remediation_executions SET status = 'unknown', finished_at = now()")
+        )
+        other_worker.commit()
+        assert not late.result(timeout=10)
+    assert read(approver, approved)["execution"]["status"] == "unknown"
+
+
+def wait_until_blocked(engine: Engine) -> None:
+    waiting = text("SELECT count(*) FROM pg_locks WHERE NOT granted")
+    for _ in range(200):
+        with engine.connect() as connection:
+            if connection.scalar(waiting):
+                return
+        time.sleep(0.02)
+    raise AssertionError("Nothing is waiting for the lock.")
 
 
 def test_people_cannot_interfere_while_a_repair_is_running(

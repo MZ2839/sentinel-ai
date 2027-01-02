@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from enum import StrEnum
+from uuid import UUID
 
 from sqlalchemy import Engine, Enum, MetaData, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -22,6 +23,14 @@ class Base(DeclarativeBase):
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def get_locked[Row: Base](session: Session, row: type[Row], key: UUID) -> Row:
+    """Make others wait, and read the row as it is now.
+
+    Without `populate_existing`, a row that was read before the wait keeps its old values.
+    """
+    return session.get_one(row, key, with_for_update=True, populate_existing=True)
 
 
 def storable(text: str) -> str:
