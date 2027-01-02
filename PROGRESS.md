@@ -71,7 +71,7 @@ See the guides to [the limits](docs/learning/phase-5-limits.md) and to [the faul
 | Criterion | State |
 |---|---|
 | An investigation can be launched, watched live, approved and read in the browser | Tested in a real browser, with a prepared answer in place of the AI |
-| An end-to-end test covers it | Six browser tests, also a CI job. That job has never run on GitHub, because the branch is not pushed. |
+| An end-to-end test covers it | Six browser tests, also a CI job. That job passed on `main` on 2 January 2027, [first run there](https://github.com/MZ2839/sentinel-ai/actions/runs/53280577953). |
 
 See [the guide](docs/learning/phase-6-web.md).
 
@@ -112,7 +112,7 @@ The answers were written by Claude at the developer's request, before any scorin
 
 ## Where work stopped
 
-Nothing is unfinished. The worktree `sentinel-ai-report` holds the newest version. The folder `sentinel-ai` is still on the old `evaluation` branch.
+Nothing is unfinished. The folder `sentinel-ai` is on `main`, which holds the newest version. The worktree `sentinel-ai-report` is on `after-merge`, which is already part of `main`.
 
 ## Next steps
 
