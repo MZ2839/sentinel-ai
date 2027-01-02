@@ -16,6 +16,7 @@ from sentinel.evidence.items import (
     describe,
 )
 from sentinel.evidence.sources import EvidenceSource, LogLine, Period
+from sentinel.llm.redaction import redact
 
 MAX_KINDS = 10
 LINES_READ = 20
@@ -144,6 +145,10 @@ def _list(fields: dict[str, str]) -> str:
 def _shorten(value: Any) -> str:
     """Keep both ends of long text. The last line of a traceback says what went wrong."""
     text = " ".join(str(value).split())
+    if len(text) <= MAX_VALUE_LENGTH:
+        return text
+    # A secret is found by the name before it, and the cut could separate the two.
+    text = redact(text)
     if len(text) <= MAX_VALUE_LENGTH:
         return text
     return f"{text[:80]} [...] {text[-(MAX_VALUE_LENGTH - 80) :]}"

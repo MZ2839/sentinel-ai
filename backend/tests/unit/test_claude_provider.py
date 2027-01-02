@@ -21,6 +21,7 @@ from sentinel.llm.provider import OllamaProvider
 from sentinel.llm.redaction import redact
 
 MODEL = "claude-opus-5-6"
+KEY = "PRIVATE KEY"  # written apart, so that the search for secrets does not stop at this file
 Handler = Callable[[httpx2.Request], httpx2.Response]
 
 
@@ -166,6 +167,16 @@ def test_private_values_are_removed_before_anything_is_sent() -> None:
         ("postgres://sam:p@ss@db:5432/x", "postgres://[secret]@db:5432/x"),
         ("AKIAIOSFODNN7EXAMPLE", "[secret]"),
         ("call 0491 570 156 or (02) 5550 0199", "call [phone] or [phone]"),
+        # And these got through the second. The keys are made up.
+        ("pwd=hunter2 next", "pwd=[secret] next"),
+        ("passphrase: hunter2", "passphrase: [secret]"),
+        ("DB_CREDENTIALS=sam/hunter2 next", "DB_CREDENTIALS=[secret] next"),
+        ("AIza" + "Sy0-_" * 7, "[secret]"),
+        ("glpat-" + "aB3_" * 5, "[secret]"),
+        ("SG." + "aB3_" * 5 + "." + "xY9-" * 10, "[secret]"),
+        ("github_pat_" + "aB3_" * 10, "[secret]"),
+        (f"-----BEGIN RSA {KEY}-----\nMIIE+/=\n-----END RSA {KEY}-----\nnext", "[secret]\nnext"),
+        (f"-----BEGIN {KEY}----- MIIE cut off", "[secret]"),
     ],
 )
 def test_what_is_removed(text: str, expected: str) -> None:
@@ -181,6 +192,7 @@ def test_what_is_removed(text: str, expected: str) -> None:
         "KeyError: 'recipient_email' in http://0.0.0.0:8000",
         "It read 4,538 tokens. [E12] metric, unusual",
         "Tokens: 4,538. Attempts: 0. The queue has 0123 waiting.",
+        "The API uses its own credentials. ----- BEGIN -----",
     ],
 )
 def test_evidence_that_a_diagnosis_needs_is_kept(text: str) -> None:
@@ -188,7 +200,11 @@ def test_evidence_that_a_diagnosis_needs_is_kept(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "part", ["a", "a.", "x-", "password", "token= ", '"', "://", ":", "0 ", "+1", "eyJ-", "eyJ."]
+    "part",
+    [
+        *("a", "a.", "x-", "password", "token= ", '"', "://", ":", "0 ", "+1", "eyJ-", "eyJ."),
+        *("SG.a", "AIza", "glpat-", "-----BEGIN ", f"-----BEGIN {KEY}-----"),
+    ],
 )
 def test_a_very_long_word_cannot_keep_it_busy(part: str) -> None:
     text = "://" + part * (100_000 // len(part))
