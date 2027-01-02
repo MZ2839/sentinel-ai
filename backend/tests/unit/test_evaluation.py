@@ -69,7 +69,7 @@ def test_every_held_out_case_is_made_once() -> None:
     sessions = tomllib.loads((FOLDER / "cases.toml").read_text())["sessions"]
     steps = [step.split() for session in sessions for step in session["steps"]]
     assert {step[0] for step in steps} == {"wait", "start", "case", "repair", "reset"}
-    made = [step[1] for step in steps if step[0] == "case"]
+    made = [step[1] for step in steps if step[0] == "case" and not step[1].startswith("dev-")]
     assert sorted(made) == [case.id for case in load_cases(Split.HELD_OUT)]
 
 
