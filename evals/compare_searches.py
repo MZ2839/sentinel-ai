@@ -37,13 +37,15 @@ EMBEDDING_MODEL = "embeddinggemma"
 # the value from the paper that introduced it, and it was not tuned here.
 FUSION_CONSTANT = 60
 FIRST = 3
-MORE_NEEDED = 5  # written in the README before any result
+MORE_NEEDED = 6  # written in the README before any result
 
 # The runbook that the right response to each fault needs. The same as in test_runbook_search.py.
 NEEDED = {
     Cause.WORKER_PAUSED: "notifier-pausing",
     Cause.MALFORMED_MESSAGE: "notifier-bad-messages",
     Cause.TRAFFIC_SURGE: "notifier-capacity",
+    Cause.DATABASE_CONNECTIONS_EXHAUSTED: "bookings-api-restarting",
+    Cause.DEPENDENCY_TIMEOUT: "address-lookup-supplier",
 }
 
 
@@ -112,7 +114,8 @@ def load_searches() -> list[Search]:
         cause = labels[case.id].cause
         if cause != "none":
             recording = case.read_recording()
-            items = collect_all(RecordedSource(recording), Window.ending(recording.ended_at))
+            window = Window.ending(recording.ended_at)
+            items = collect_all(RecordedSource(recording), window, recording.metrics)
             words = search_words(case.report, items)
             incidents.append(Search(case.id, Group.INCIDENT, words, NEEDED[cause], None))
     return questions + incidents

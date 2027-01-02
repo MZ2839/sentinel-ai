@@ -49,9 +49,11 @@ def test_each_useful_runbook_has_one_question_of_each_kind() -> None:
 
 def test_incidents_are_searched_as_sentinel_does_and_none_is_held_out() -> None:
     incidents = [each for each in load_searches() if each.group is Group.INCIDENT]
-    assert len(incidents) == 7
+    assert len(incidents) == 14
     assert all(each.id.startswith("dev-") for each in incidents)
-    assert all("Notifications waiting in the queue" in each.words for each in incidents)
+    for each in incidents:
+        about_emails = each.runbook.startswith("notifier-")
+        assert ("Notifications waiting in the queue" in each.words) == about_emails, each.id
     assert set(NEEDED.values()) <= RUNBOOKS.keys()
 
 
@@ -96,16 +98,16 @@ def places(method: Method, group: Group, *found: int | None) -> list[Found]:
 @pytest.mark.parametrize(
     ("questions", "incident", "expected"),
     [
-        ([1, 1, 2, 3, 3], 6, True),
-        ([1, 1, 2, 3, 4], 6, False),  # only four more
-        ([1, 1, 1, 1, 1], None, False),  # five more, but it lost an incident
+        ([1, 1, 2, 2, 3, 3], 6, True),
+        ([1, 1, 2, 2, 3, 4], 6, False),  # only five more
+        ([1, 1, 1, 1, 1, 1], None, False),  # six more, but it lost an incident
     ],
 )
 def test_the_rule_for_replacing_keyword_search(
     questions: list[int | None], incident: int | None, expected: bool
 ) -> None:
     found = [
-        *places(Method.KEYWORD, Group.OTHER, None, None, 4, 5, 6),
+        *places(Method.KEYWORD, Group.OTHER, None, None, None, 4, 5, 6),
         *places(Method.KEYWORD, Group.INCIDENT, 5),
         *places(Method.VECTOR, Group.OTHER, *questions),
         *places(Method.VECTOR, Group.INCIDENT, incident),
