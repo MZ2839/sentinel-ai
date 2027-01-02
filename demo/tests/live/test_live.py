@@ -1,9 +1,13 @@
 """Starts each fault in the running stack and checks it from the outside, as an investigator would.
 
 Start the stack first (see README.md). These tests reset any fault that is active.
+
+KOOKABURRA_PROJECT names another copy of the company to test, started with the Compose files that
+evals/sessions.py uses. Several copies can then be tested at the same time.
 """
 
 import json
+import os
 import re
 import subprocess
 import time
@@ -17,8 +21,8 @@ import pytest
 from scenario_files import Condition, Scenario, load_baseline, load_scenarios
 
 ROOT = Path(__file__).parents[3]
-PROMETHEUS = "http://127.0.0.1:9090"
-LOKI = "http://127.0.0.1:3100"
+PROJECT = os.environ.get("KOOKABURRA_PROJECT", "kookaburra")
+COMPOSE = ["docker", "compose", "-f", "compose.demo.yaml", "-p", PROJECT]
 # Docker waits up to a minute between restarts, and the queries look back 30 seconds.
 TIMEOUT_SECONDS = 120
 
@@ -26,7 +30,17 @@ BASELINE = load_baseline()
 SCENARIOS = load_scenarios()
 
 
-INJECTOR = ["docker", "compose", "-f", "compose.demo.yaml", "exec", "-T", "fault-injector"]
+def address(service: str, port: int) -> str:
+    """Where Docker published this port on this computer."""
+    command = [*COMPOSE, "port", service, str(port)]
+    result = subprocess.run(
+        command, cwd=ROOT, check=True, capture_output=True, text=True, timeout=60
+    )
+    return f"http://{result.stdout.strip()}"
+
+
+PROMETHEUS = address("prometheus", 9090)
+LOKI = address("loki", 3100)
 
 
 def run_python(network: str, script: str) -> object:
@@ -47,7 +61,7 @@ def run_python(network: str, script: str) -> object:
 def repair(action: str) -> object:
     """Ask for a repair from the network where Sentinel's worker will run."""
     return run_python(
-        "kookaburra-control",
+        f"{PROJECT}-control",
         f"""
 import os, httpx2
 headers = {{"Authorization": "Bearer " + os.environ["DEMO_OPS_TOKEN"]}}
@@ -82,7 +96,7 @@ with ThreadPoolExecutor() as pool:
 
 def fault(*arguments: str) -> None:
     subprocess.run(
-        [*INJECTOR, "fault", *arguments],
+        [*COMPOSE, "exec", "-T", "fault-injector", "fault", *arguments],
         cwd=ROOT,
         check=True,
         capture_output=True,
@@ -192,8 +206,8 @@ OPERATIONS = [("ops-control", 8200), ("host.docker.internal", 8200)]
 @pytest.mark.parametrize(
     ("network", "expected"),
     [
-        ("kookaburra-telemetry", [("prometheus", 9090), ("loki", 3100)]),
-        ("kookaburra-control", [("ops-control", 8200)]),
+        ("telemetry", [("prometheus", 9090), ("loki", 3100)]),
+        ("control", [("ops-control", 8200)]),
     ],
 )
 def test_sentinels_networks_reach_only_what_they_should(
@@ -201,4 +215,4 @@ def test_sentinels_networks_reach_only_what_they_should(
 ) -> None:
     """Connects from where Sentinel will run, including through the host."""
     targets = [("prometheus", 9090), ("loki", 3100), *OPERATIONS, *SENSITIVE]
-    assert reachable(network, targets) == expected
+    assert reachable(f"{PROJECT}-{network}", targets) == expected

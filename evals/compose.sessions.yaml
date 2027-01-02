@@ -1,12 +1,12 @@
 # Laid over compose.demo.yaml by sessions.py, so that several copies of the simulated company can
-# run side by side. Each copy has its own networks, volumes and telemetry ports.
+# run side by side. Each copy has its own networks and volumes, and free ports chosen by Docker.
 services:
   parcels-api:
     ports: !reset []
   prometheus:
-    ports: !override ["127.0.0.1:${SESSION_PROMETHEUS_PORT}:9090"]
+    ports: !override ["127.0.0.1::9090"]
   loki:
-    ports: !override ["127.0.0.1:${SESSION_LOKI_PORT}:3100"]
+    ports: !override ["127.0.0.1::3100"]
 
 networks:
   telemetry:

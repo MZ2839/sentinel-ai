@@ -20,11 +20,13 @@ class StandIn(Company):
     """Notes what it is asked to do. `unmet` holds what each health check finds, in turn."""
 
     def __init__(self, unmet: list[list[str]] | None = None) -> None:
-        super().__init__("test", 1)
+        super().__init__("test")
         self.asked: list[str] = []
         self._unmet = unmet or []
 
     def compose(self, *arguments: str) -> str:
+        if arguments[0] == "port":
+            return "127.0.0.1:1"
         self.asked.append(" ".join(arguments[:1] if arguments[0] != "exec" else arguments[2:]))
         return ""
 
@@ -129,12 +131,12 @@ def test_no_fault_is_started_in_a_company_that_stays_unhealthy(
 def test_a_session_that_fails_does_not_stop_the_others(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def stand_in(session_id: str, number: int) -> StandIn:
+    def stand_in(project: str) -> StandIn:
         return StandIn()
 
     monkeypatch.setattr(sessions, "Company", stand_in)
     bad, good = Session("bad", [("dance", "")]), Session("good", [("case", "a")])
-    assert play_all([bad, good], tmp_path, speed=1) == ["bad: There is no step called dance."]
+    assert play_all([bad, good], tmp_path, 1, "test") == ["bad: There is no step called dance."]
     assert (tmp_path / "a.json").exists()
 
 
@@ -151,24 +153,31 @@ def test_a_session_that_fails_does_not_stop_the_others(
 def test_a_condition_without_data_never_holds(
     condition: dict[str, Any], value: float | None, holds: bool
 ) -> None:
-    company = Company("test", 1)
+    company = Company("test")
     for client in ("prometheus", "loki"):
         transport = httpx2.MockTransport(replies(value))
         setattr(company, client, httpx2.Client(base_url="http://test", transport=transport))
     assert company.failing([condition]) == ([] if holds else [condition["description"]])
 
 
-def test_every_company_has_its_own_name_and_ports(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list[tuple[str, str, str]] = []
+def test_every_copy_has_its_own_name_and_is_read_at_its_own_address(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    addresses = {"test-s-1": "127.0.0.1:40001", "test-s-2": "127.0.0.1:40002"}
+    copies: list[Company] = []
 
-    def run(command: list[str], env: dict[str, str], **_: object) -> object:
-        seen.append((command[3], env["SESSION_PROMETHEUS_PORT"], env["SESSION_LOKI_PORT"]))
-        return type("Result", (), {"returncode": 0, "stdout": ""})
+    def run(command: list[str], **_: object) -> object:
+        assert command[2] == "-p"
+        return type("Result", (), {"returncode": 0, "stdout": addresses[command[3]] + "\n"})
+
+    def remember(session: Session, company: Company, folder: Path, speed: int) -> None:
+        company.start()
+        copies.append(company)
 
     monkeypatch.setattr(sessions.subprocess, "run", run)
-    for number in (1, 2):
-        Company(f"session-{number}", number).compose("ps")
-    assert seen == [
-        ("kookaburra-session-1", "19091", "13101"),
-        ("kookaburra-session-2", "19092", "13102"),
-    ]
+    monkeypatch.setattr(sessions, "play", remember)
+    assert play_all([Session("s-1", []), Session("s-2", [])], tmp_path, 1, "test") == []
+    for company in copies:
+        assert company.prometheus.base_url == f"http://{addresses[company.project]}"
+        assert company.loki.base_url == f"http://{addresses[company.project]}"
+    assert {company.project for company in copies} == set(addresses)

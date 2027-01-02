@@ -6,12 +6,14 @@ uv run --project backend python -m evals.sessions               # up to two hour
 Every session gets its own copy of the simulated company, so all of them can run at once without
 sharing any history. The copies are removed afterwards. The computer has to stay awake.
 
+A run that is cut short leaves its copies behind, and the next run replaces them. Use --copies with
+another name to leave them alone.
+
 Sessions whose cases all have a recording are left out. This never asks a model and never scores
 anything. A held-out case may only be scored once.
 """
 
 import argparse
-import os
 import subprocess
 import sys
 import time
@@ -65,25 +67,30 @@ def load_sessions() -> list[Session]:
 class Company:
     """One copy of the simulated company."""
 
-    def __init__(self, session_id: str, number: int) -> None:
-        self.project = f"kookaburra-{session_id}"
-        self._ports = {
-            "SESSION_PROMETHEUS_PORT": str(19090 + number),
-            "SESSION_LOKI_PORT": str(13100 + number),
-        }
-        self.prometheus = httpx2.Client(
-            base_url=f"http://127.0.0.1:{self._ports['SESSION_PROMETHEUS_PORT']}", timeout=10
-        )
-        self.loki = httpx2.Client(
-            base_url=f"http://127.0.0.1:{self._ports['SESSION_LOKI_PORT']}", timeout=10
-        )
+    def __init__(self, project: str) -> None:
+        self.project = project
+
+    def start(self) -> None:
+        """Start from nothing. Whatever an earlier run left under the same name is removed."""
+        self.remove()
+        self.compose("up", "--detach", "--wait")
+        self.prometheus = self._client("prometheus", 9090)
+        self.loki = self._client("loki", 3100)
+        self.fault("reset")
+
+    def remove(self) -> None:
+        self.compose("down", "--volumes")
+
+    def _client(self, service: str, port: int) -> httpx2.Client:
+        """Docker chose a free port on this computer, so that copies never compete for one."""
+        address = self.compose("port", service, str(port))
+        return httpx2.Client(base_url=f"http://{address}", timeout=10)
 
     def compose(self, *arguments: str) -> str:
         files = ["-f", "compose.demo.yaml", "-f", "evals/compose.sessions.yaml"]
         result = subprocess.run(  # noqa: S603, because every argument is written in this file
             ["docker", "compose", "-p", self.project, *files, *arguments],  # noqa: S607
             cwd=ROOT,
-            env=os.environ | self._ports,
             capture_output=True,
             text=True,
             timeout=300,
@@ -123,9 +130,7 @@ def play(session: Session, company: Company, folder: Path, speed: int) -> None:
     def say(text: str) -> None:
         print(f"{datetime.now(UTC):%H:%M:%S} {session.id}: {text}", flush=True)
 
-    company.compose("down", "--volumes")  # left by a session that failed, with its history
-    company.compose("up", "--detach", "--wait")
-    company.fault("reset")
+    company.start()
     say(f"started, {session.minutes / speed:.0f} minutes to go")
     baseline = _conditions("baseline", "conditions")
     active: str | None = None
@@ -155,7 +160,7 @@ def play(session: Session, company: Company, folder: Path, speed: int) -> None:
             say("reset")
         else:
             raise ValueError(f"There is no step called {step}.")
-    company.compose("down", "--volumes")
+    company.remove()
     say("finished, and its copy of the company is removed")
 
 
@@ -168,12 +173,12 @@ def _wait_until_healthy(company: Company, baseline: list[dict[str, Any]]) -> Non
         time.sleep(5)
 
 
-def play_all(sessions: list[Session], folder: Path, speed: int) -> list[str]:
+def play_all(sessions: list[Session], folder: Path, speed: int, copies: str) -> list[str]:
     """Return what went wrong. One session that fails does not stop the others."""
     with ThreadPoolExecutor(len(sessions)) as pool:
         running = {
-            session.id: pool.submit(play, session, Company(session.id, number), folder, speed)
-            for number, session in enumerate(sessions, start=1)
+            session.id: pool.submit(play, session, Company(f"{copies}-{session.id}"), folder, speed)
+            for session in sessions
         }
     return [f"{name}: {error}" for name, run in running.items() if (error := run.exception())]
 
@@ -181,15 +186,17 @@ def play_all(sessions: list[Session], folder: Path, speed: int) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m evals.sessions", description=__doc__)
     parser.add_argument("--rehearse", action="store_true", help="hurry, and save nothing")
-    if parser.parse_args().rehearse:
+    parser.add_argument("--copies", default="kookaburra", help="what the copies' names start with")
+    options = parser.parse_args()
+    if options.rehearse:
         with TemporaryDirectory() as folder:
-            problems = play_all(load_sessions(), Path(folder), REHEARSAL_SPEED)
+            problems = play_all(load_sessions(), Path(folder), REHEARSAL_SPEED, options.copies)
     else:
         paths = {case.id: case.recording_path for case in load_cases()}
         left = [s for s in load_sessions() if not all(paths[case].exists() for case in s.cases)]
         if not left:
             sys.exit("Every session has been recorded already.")
-        problems = play_all(left, FOLDER / "recordings", 1)
+        problems = play_all(left, FOLDER / "recordings", 1, options.copies)
     if problems:
         sys.exit("\n".join([*problems, "Its copy is still running, so that it can be examined."]))
 
