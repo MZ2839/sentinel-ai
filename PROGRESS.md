@@ -79,9 +79,9 @@ See the guides to [the limits](docs/learning/phase-7-limits.md) and to [the faul
 
 | Criterion | State |
 |---|---|
-| One command runs all cases from recorded evidence and writes a results file with the configuration used | Met for the first ten development cases. The other thirty cases are being recorded. |
-| A no-retrieval baseline and a rules-only baseline have been run | Met on the first ten development cases |
-| Held-out cases run once on the final configuration, with confidence intervals and a written failure analysis | Not yet |
+| One command runs all cases from recorded evidence and writes a results file with the configuration used | Met for all forty cases |
+| A no-retrieval baseline and a rules-only baseline have been run | Met on all forty cases |
+| Held-out cases run once on the final configuration, with confidence intervals and a written failure analysis | Met on 2 January 2027. 16 of 20 (58% to 92%), against 9 for the rules. [Every mistake is explained](docs/learning/phase-8-evaluation.md#what-the-held-out-cases-showed). |
 
 The answers were written by Claude at the developer's request, before any scoring, and read again by Claude on 31 December 2026. No second person has checked them. See [evals/README.md](evals/README.md) and [the guide](docs/learning/phase-8-evaluation.md).
 

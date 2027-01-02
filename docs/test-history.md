@@ -2,6 +2,15 @@
 
 What was run, when, and what it found, newest first. Each entry describes the code of that day and is not changed later. [PROGRESS.md](../PROGRESS.md) has the current state.
 
+2 January 2027, [the held-out cases, scored once](../evals/results/2027-01-02T052409Z-held-out.md):
+
+- **16 of 20 for the full version**, 15 without runbooks, 9 for the rules. Predicted: 11, 12 and 11. Rules first would have had 19, and 16 was predicted. [The guide](learning/phase-8-evaluation.md#what-the-held-out-cases-showed) explains each mistake.
+- No answer was refused by the checks, and nothing was asked for that is not in the recordings.
+
+2 January 2027, [all twenty development cases](../evals/results/2027-01-02T050520Z-development.md):
+
+- 14 of 20 for the full version, 16 without runbooks, 16 for the rules. Predicted: 12, 12 and 16. The model found all four API faults at the first try.
+
 2 January 2027, a restart that did not happen:
 
 - The repair service said that it had restarted the API even when the API was down and never saw the request. **With the old service, the new live test fails: `changed` is true.** With the new one, the repair is refused and the request is withdrawn.

@@ -256,7 +256,7 @@ About 14 GiB of VRAM is realistically free. The model's weights and its KV cache
 | `qwen3.8:27b` | 18 GB | Does not fit | |
 | `qwen4:35b-a3b` | 37 GB | Does not fit | Apache 2.0 |
 
-Development uses `ministral-3:14b`, chosen by the developer. `qwen3.5:9b` would leave more room for context. The evaluation cases will decide the winner. Published rankings disagree and do not measure this task.
+Development uses `ministral-3:14b`, chosen by the developer. `qwen3.5:9b` would leave more room for context. No other model has been scored on the evaluation cases. Published rankings disagree and do not measure this task.
 
 ### Model interface
 
@@ -518,9 +518,9 @@ flowchart LR
 ```
 
 - The workflow reads evidence through one interface with a live and a recorded implementation. Recorded runs need no containers and give every configuration identical evidence.
-- Recording has a limit. If the model asks for something that was not recorded, it receives "no data". Recordings will therefore be broad, and such misses will be counted.
-- Cases are divided equally into development and held-out sets. The held-out set includes a cause that is absent from development and is run only for final results.
-- Baselines: a rules-only diagnosis, a model with the ticket alone, a model with retrieval, and the full workflow. If simple rules match the full workflow, that will be reported.
+- Recording has a limit. If the model asks for something that was not recorded, it receives "no data". Recordings are therefore broad, and such misses are counted. There were none.
+- Cases are divided equally into development and held-out sets. The held-out set includes a cause that is absent from development and was scored once, for the final result.
+- Baselines: a rules-only diagnosis, and the model without runbooks. A model with the report alone was planned and has not been run. [The results](docs/learning/phase-8-evaluation.md#what-the-held-out-cases-showed) include where simple rules do better.
 - Results include repeats, confidence intervals and the exact configuration.
 
 ## 11. Security

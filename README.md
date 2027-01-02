@@ -23,12 +23,12 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Evidence from metrics and logs, compared with what was usual | Working |
 | Runbook search, using the report and whatever the metrics and logs show to be unusual | Working |
 | Investigations that run in the background and keep numbered evidence that cannot be changed | Working |
-| AI diagnosis by a local model, with citations that are checked and weak answers given to a person | Working. **Not yet reliable**: see [the results](#results-so-far). |
+| AI diagnosis by a local model, with citations that are checked and weak answers given to a person | Working. Right in 16 of 20 held-out cases, so **not reliable enough to act alone**: see [the results](#results-so-far). |
 | Repairs that need a person's approval and are judged by measurements | Working for three: resume the worker, restart the bookings API, roll back its settings. Only the first has been tried together with the AI model. |
 | Limits on time, questions, tokens and cost, checked before each question | Working |
 | A cloud model instead of the local one | Off by default. Built and tested without a real key, so never used. |
 | A written report of each incident, made from stored records and without AI | Working |
-| Evaluation against baselines, with confidence intervals | Working on [ten development cases](evals/README.md). Ten more are kept aside and not recorded yet. |
+| Evaluation against baselines, with confidence intervals | Done with [forty cases](evals/README.md), half of them kept aside and scored once |
 | Web page to report, follow, approve and read an incident | Working, and tested in a real browser with a prepared answer in place of the AI |
 
 ## How it works
@@ -112,20 +112,26 @@ The investigator has to gather evidence to tell the faults of a family apart, be
 
 ## Results so far
 
-A paused worker can now be handled from the report to a measured recovery. The AI diagnosis is still **not accurate enough to rely on**, and on the first ten cases a few simple rules did better.
+**Sentinel names the right cause in 16 of 20 incidents that were kept aside until the end** (95% interval: 58% to 92%). That is useful and not yet reliable, so a person approves every repair.
 
-**Ten recorded cases** ([full tables of the first run](evals/results/2026-12-29T093448Z-development.md))
+**Twenty held-out cases, scored once** ([full tables](evals/results/2027-01-02T052409Z-held-out.md))
 
-| Method | Right | 95% interval | Wrong, but looked well supported |
-|---|---|---|---|
-| About 30 lines of rules, no AI | **10 of 10** | 72% to 100% | 0 |
-| AI without runbooks | 4 of 10 | 17% to 69% | 6 |
-| AI with runbooks, first version | 5 of 10 | 24% to 76% | 5 |
-| [AI with runbooks, as Sentinel works today](evals/results/2026-12-30T070204Z-development.md) | **7 of 10** | 40% to 89% | 3 |
+| Method | Right | 95% interval | Email faults | API faults | Nothing wrong | Wrong, but looked well supported |
+|---|---|---|---|---|---|---|
+| About 30 lines of rules, no AI | 9 of 20 | 26% to 66% | 5 of 9 | 0 of 7 | 4 of 4 | 0 |
+| AI without runbooks | 15 of 20 | 53% to 89% | 6 of 9 | 5 of 7 | 4 of 4 | 4 |
+| **AI with runbooks, as Sentinel works today** | **16 of 20** | 58% to 92% | 5 of 9 | 7 of 7 | 4 of 4 | 3 |
+| Rules first, and the AI if no rule fits (worked out, not built) | 19 of 20 | 76% to 99% | 8 of 9 | 7 of 7 | 4 of 4 | 0 |
 
-The rules were written by someone who knew the three faults, and they cannot find any other. The AI chooses from 21 causes. Even so, the AI has not yet shown that it is worth having. [The guide](docs/learning/phase-8-evaluation.md) looks at each kind of mistake. These cases are for development. The fair test is the ten that are kept aside.
+- **On the cases used for development it was 14 of 20, and the rules had 16.** The rules were written by someone who knew those cases. They failed on new ones whenever another fault had come shortly before.
+- **The API faults turned out to be easy for it.** In three of the seven, one log line nearly states the cause.
+- **One fault was never found.** When a single bad message crashes the worker, the AI blames the code or the worker, in all five cases of both halves.
+- **It never says that nothing is wrong.** Ordinary code notices that the support is too weak.
+- Everything is simulated, and one author wrote the faults, the runbooks, the cases and the answers.
 
-Between the two AI versions, the evidence stopped presenting a crash that is over as if it were current. That alone changed nothing, because our own checks then refused some answers that named the right cause. Once the checks were corrected, two more cases were right. Five versions were compared on these ten cases, so part of that gain may be luck. [The guide](docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) tells the whole story.
+The predictions were written first and were mostly wrong: 11 was expected. [The guide](docs/learning/phase-8-evaluation.md#what-the-held-out-cases-showed) looks at each mistake, and at the versions that came before.
+
+**Searching the runbooks.** Keyword search, vector search and both together were compared on 42 questions, with the rule for choosing written first. Keyword search stays: vector search was better for questions in other words (14 of 14 against 4) and much worse for real incidents (3 of 14 against 8). [The comparison](evals/retrieval/README.md) has the numbers.
 
 The earlier trials below are a few examples and not an accuracy rate.
 
