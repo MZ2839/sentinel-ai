@@ -2,7 +2,7 @@
 
 Forty incidents with known answers. They are used to measure how often Sentinel AI names the right cause, and to compare it with simpler methods.
 
-**State:** the cases and answers are written, and the ten development cases are recorded. [The first run](results/2026-12-29T093448Z-development.md) scored the development cases: 10 of 10 for simple rules and 5 of 10 for the full version. After [two rounds of changes](../docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) the full version gets [7 of 10](results/2026-12-30T070204Z-development.md). The held-out cases are not recorded. All data comes from a simulated company.
+**State:** all forty cases have evidence. [The first run](results/2026-12-29T093448Z-development.md) scored the first ten development cases: 10 of 10 for simple rules and 5 of 10 for the full version. After [two rounds of changes](../docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) the full version got [7 of 10](results/2026-12-30T070204Z-development.md). The ten newer development cases and the held-out cases have not been scored yet. All data comes from a simulated company.
 
 | File | Contents |
 |---|---|
@@ -38,6 +38,10 @@ None of this is ever copied into Sentinel's images. Only a case's title and desc
 `kp-a3` is only in the held-out half on purpose. It shows what happens with a fault that nobody has tuned for. It does have a runbook, as it would in a real company.
 
 Cases made close together share some of their history. They always stay in the same half, so that nothing learned from one half gives away the other. Each session begins with 75 quiet minutes, because the evidence reaches back an hour.
+
+The thirty newer recordings come from one run of `sessions.py` on 2 January 2027. An earlier run was stopped after `held-01` and `held-09`. Both were recorded again with the rest, so that all held-out cases come from the same version of the company. Nobody had opened or scored the old files.
+
+`sessions.py` also notes whether each fault showed its usual signs when its case was recorded. In six cases one sign was missing: `dev-17`, `dev-18`, `held-04`, `held-06`, `held-12` and `held-20`. Those checks look back two or five minutes, because they were written for tests right after a fault starts. By then the one line about a pause or a new setting was older than that, and a crashing worker was restarting less often. The evidence itself covers 70 minutes, so nothing is missing from it. This was confirmed in the two development cases. The held-out recordings were not opened to check.
 
 ## How the answers were chosen
 
@@ -80,7 +84,7 @@ The rules were written by someone who knew the three email faults, and they can 
 
 - **Twenty held-out cases are few.** At 80% correct, the 95% confidence interval runs from about 58% to 92%. Results show large differences only.
 - **Six faults from two families.** Nothing here shows how Sentinel would do on other kinds of fault.
-- **The halves are not equally hard.** Only the held-out half has faults that have been running for longer than two minutes, and more of its reports are vague or misleading.
+- **The halves are not equally hard.** More of the held-out reports are vague or misleading. In the first ten development cases no fault had been running for longer than two minutes, so what was tuned on them may not suit an older fault.
 - **The first ten development cases are familiar.** Most come from earlier trials whose results are already known, so a good result on them proves little.
 - **One author.** Claude wrote the faults, the runbooks, these reports and the answers. Nobody independent has checked a label, so a shared misunderstanding would not show.
 - **Evidence read back later is slightly more complete.** Repeating the four investigations of 28 December gave the same metrics and the same "unusual" marks. Only the last two or three seconds of logs differed.
