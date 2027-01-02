@@ -1,4 +1,4 @@
-# Phase 7, second part: a second family of faults
+# Phase 5, second part: a second family of faults
 
 A guided tour of three faults that make bookings slow or fail, and of two new repairs. Allow about an hour. This page gives away what each fault is, so read it after you have tried one.
 

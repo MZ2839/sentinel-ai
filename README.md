@@ -282,8 +282,8 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-3-diagnosis.md](docs/learning/phase-3-diagnosis.md): guided tour of the AI diagnosis and its checks
 - [docs/learning/phase-3-repairs.md](docs/learning/phase-3-repairs.md): guided tour of approval, repair and measurement
 - [docs/learning/phase-3-report.md](docs/learning/phase-3-report.md): guided tour of the written incident report
+- [docs/learning/phase-5-limits.md](docs/learning/phase-5-limits.md): guided tour of the limits and of the cloud provider that stays off
+- [docs/learning/phase-5-api-faults.md](docs/learning/phase-5-api-faults.md): guided tour of the faults that make bookings fail, and of two more repairs
 - [docs/learning/phase-6-web.md](docs/learning/phase-6-web.md): guided tour of the web page
-- [docs/learning/phase-7-limits.md](docs/learning/phase-7-limits.md): guided tour of the limits and of the cloud provider that stays off
-- [docs/learning/phase-7-api-faults.md](docs/learning/phase-7-api-faults.md): guided tour of the faults that make bookings fail, and of two more repairs
 - [docs/learning/phase-9-security.md](docs/learning/phase-9-security.md): guided tour of the security review, and of what it found
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief

@@ -64,7 +64,7 @@ What was run, when, and what it found, newest first. Each entry describes the co
 
 - **All 12 live tests passed**, on four copies of the company. Each fault appears, is different from the others, resets, and is repaired if it has a repair. 65 unit tests passed.
 - A rehearsal of the ten recording sessions failed in three of them. After two corrections all ten finished.
-- The first time in containers, `kp-a1` did not start at all, although its unit tests passed. [The guide](learning/phase-7-api-faults.md#what-only-a-real-run-showed) explains why.
+- The first time in containers, `kp-a1` did not start at all, although its unit tests passed. [The guide](learning/phase-5-api-faults.md#what-only-a-real-run-showed) explains why.
 - Runbook search finds the needed page for five of the six faults. For `kp-a3` it comes sixth or seventh of 16, and six are returned. This is a known failing test, and nothing was tuned for it.
 
 31 December 2026, limits and the second provider:

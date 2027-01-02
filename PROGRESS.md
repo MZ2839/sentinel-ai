@@ -55,16 +55,7 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | Keyword, vector and hybrid search compared on one labelled query set | Done on 2 January 2027 with 42 questions. In the first three: keyword 26, vector 31, hybrid 29. |
 | The choice is recorded with its numbers, even if the simplest wins | Done. The simplest won: keyword search stays, by the rule that was written first. Vector search is much better for questions in other words and much worse for incidents. See [evals/retrieval/README.md](evals/retrieval/README.md). |
 
-## Phase 6 acceptance criteria, web page
-
-| Criterion | State |
-|---|---|
-| An investigation can be launched, watched live, approved and read in the browser | Tested in a real browser, with a prepared answer in place of the AI |
-| An end-to-end test covers it | Six browser tests, also a CI job. That job has never run on GitHub, because the branch is not pushed. |
-
-See [the guide](docs/learning/phase-6-web.md).
-
-## Phase 7 acceptance criteria
+## Phase 5 acceptance criteria, limits, provider and more faults
 
 | Criterion | State |
 |---|---|
@@ -73,7 +64,16 @@ See [the guide](docs/learning/phase-6-web.md).
 | External providers are refused unless enabled | Tested |
 | Three more faults, and two more repairs | Tested live: each fault appears, is distinct, resets, and is repaired if it has a repair. With the real model, live: 2 of 2, 1 of 1 and 1 of 2 were diagnosed correctly. |
 
-See the guides to [the limits](docs/learning/phase-7-limits.md) and to [the faults](docs/learning/phase-7-api-faults.md).
+See the guides to [the limits](docs/learning/phase-5-limits.md) and to [the faults](docs/learning/phase-5-api-faults.md).
+
+## Phase 6 acceptance criteria, web page
+
+| Criterion | State |
+|---|---|
+| An investigation can be launched, watched live, approved and read in the browser | Tested in a real browser, with a prepared answer in place of the AI |
+| An end-to-end test covers it | Six browser tests, also a CI job. That job passed on `main` on 2 January 2027, [first run there](https://github.com/MZ2839/sentinel-ai/actions/runs/53280577953). |
+
+See [the guide](docs/learning/phase-6-web.md).
 
 ## Phase 8 acceptance criteria, evaluation
 
@@ -112,7 +112,7 @@ The answers were written by Claude at the developer's request, before any scorin
 
 ## Where work stopped
 
-Nothing is unfinished. The worktree `sentinel-ai-report` holds the newest version. The folder `sentinel-ai` is still on the old `evaluation` branch.
+Nothing is unfinished. The folder `sentinel-ai` is on `main`, which holds the newest version. The worktree `sentinel-ai-report` is on `after-merge`, which is already part of `main`.
 
 ## Next steps
 
@@ -162,7 +162,7 @@ Changed during Phase 3:
 - The report is not stored. It is written again each time from records that cannot be edited.
 - `audit_log` arrives with login and not later, because the limit on failed logins counts its entries.
 
-Changed during Phase 7:
+Changed during Phase 5:
 
 - An investigation that reaches a limit ends as `limit_reached` and not as inconclusive, so that the reason can be seen. Running out of time used to look like refused answers.
 - Anthropic's official library is used. Automatic retries are off, because they could pass the time limit and would not be counted.
@@ -174,7 +174,7 @@ Changed during Phase 8a:
 - Development cases come mostly from faults that have already happened, read back from Prometheus and Loki. Held-out cases are all new.
 - The held-out set has one situation that development does not, `held-10`, in which waiting emails are deleted. It needs no new fault, because a reset really does delete them.
 
-Changed during Phase 7, second part:
+Changed during Phase 5, second part:
 
 - The new repairs are `restart_api` and `roll_back_configuration`. The address service of another company has no repair, so a person takes over.
 - The API restarts itself when the repair service asks through Redis. Nothing was given access to Docker.
