@@ -214,13 +214,13 @@ Versions were read from the package registries on 26 December 2026. Exact versio
 | **uv** 0.14 | Python versions, packages, lock file | Poetry, pip-tools | Fast, already installed, handles all three | Young tool, but uses standard `pyproject.toml` | Phase 1 |
 | **FastAPI** 0.168 | HTTP API, validation, API docs | Django, Litestar | Typed, common in AI roles, small | No built-in admin or login. Scales by adding processes. | Phase 1 |
 | **SQLAlchemy** 2.1, **Alembic** 1.20 | Database access and migrations | SQLModel, raw SQL | Mature, with full control of transactions | Learning curve. Used synchronously for simplicity. | Phase 1 |
-| **PostgreSQL 18** | All platform data | MySQL, SQLite | Relational data, JSON, text search, vectors and queueing in one place | 19.0 is brand new, so stay on 18. Scales with larger instances and read replicas. | Phase 1 |
+| **PostgreSQL 18** | All platform data | MySQL, SQLite | Relational data, JSON, text search and queueing in one place, with room for vectors | 19.0 is brand new, so stay on 18. Scales with larger instances and read replicas. | Phase 1 |
 | **A PostgreSQL table** | Background jobs | Procrastinate, Celery, ARQ | The job and the incident are saved together or not at all, and nothing more has to run. Procrastinate was planned, and one table with `SKIP LOCKED` turned out to be enough. | The worker asks for work every two seconds. Suits a few jobs a minute. | Phase 3 |
 | **Prometheus** | Metrics store and queries | InfluxDB, CloudWatch | Industry standard, realistic for operations work | Single node | Phase 2 |
 | **Loki and Alloy** | Log store and collection | OpenSearch, files | Light, with label-based queries. Alloy replaces Promtail, which reached end of life in March 2026. | Weak at full-text search over huge volumes | Phase 2 |
 | **LangGraph** 1.3 | Runs the investigation steps | Plain Python, Temporal, Pydantic AI | See below | Fast-changing API | Only if the model can ask for more evidence |
 | **Ollama** | Local model server | llama.cpp, vLLM, LM Studio | Simple on Windows and Mac, supports schema-constrained output | One user at a time in practice. vLLM is better for concurrency. | Phase 3 |
-| **pgvector** 1.0 | Vector search | Qdrant, Chroma | No second database to keep in step | Standard vectors index up to 2,000 dimensions. Consider Qdrant at millions of chunks. | Phase 4 |
+| **pgvector** 1.0 | Vector search | Qdrant, Chroma | No second database to keep in step | Standard vectors index up to 2,000 dimensions. Consider Qdrant at millions of chunks. | Measured in Phase 4 and not used |
 | **React** 19, **Vite** 8, **TypeScript**, **Tailwind** 4, **TanStack Query** 5 | Web interface | Next.js, Vue | See below | No server rendering. No component library and no charts: six small components were enough. | Phase 6 |
 | **Pytest, Ruff, Pyright, Vitest, Playwright, GitHub Actions** | Tests and quality checks | mypy, Jest, Cypress | Standard and fast | | Phase 1, 6 |
 
@@ -268,11 +268,12 @@ Each provider is marked local or external. **External providers are refused unle
 
 1. Markdown runbooks are split by heading, with title, service and version kept as metadata. Changed text needs a new version, and old versions are kept but never searched.
 2. The search words are the incident report and the headline of each unusual metric or log line. With the report alone, the three runbooks needed in testing came 10th, 6th and 4th of 11, because customers and engineers use different words.
-3. PostgreSQL full-text search and pgvector each return candidates.
-4. Reciprocal Rank Fusion merges the two lists.
-5. The top results become evidence, with document version and section recorded.
+3. PostgreSQL full-text search ranks the sections.
+4. The top results become evidence, with document version and section recorded.
 
-PostgreSQL's text ranking is not BM25. If keyword search proves to be the weak point, a BM25 implementation becomes an experiment. Reranking is also an experiment and is not assumed to help. Phase 3 uses full-text search only, so step 4 arrives in Phase 4.
+**Vector search was planned and measured, and it is not used.** On 42 questions, keyword search had the needed runbook in the first three for 26, vector search for 31 and both together for 29. The rule written beforehand asked for six more and no lost incidents. Vector search was much better for questions in other words and much worse for incidents, which is what Sentinel searches for. [The comparison](evals/retrieval/README.md) explains it. So no embedding is stored, and pgvector is installed but has no table.
+
+PostgreSQL's text ranking is not BM25. A BM25 implementation and reranking are possible experiments, and neither is assumed to help.
 
 ## 9. Database
 
@@ -451,7 +452,6 @@ erDiagram
         text heading
         text content
         tsvector search_text
-        vector embedding
     }
     AUDIT_LOG {
         bigint id PK

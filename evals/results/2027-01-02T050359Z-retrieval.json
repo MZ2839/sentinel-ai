@@ -1,0 +1,893 @@
+{
+ "about": {
+  "note": "Runbooks of a simulated company, with questions by the same author.",
+  "started_at": "2027-01-02T05:03:59+00:00",
+  "commit": "67fab5c29d10",
+  "embedding_model": "embeddinggemma",
+  "fusion_constant": 60
+ },
+ "found": [
+  {
+   "method": "keyword",
+   "search": "q01",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q01",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q01",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q02",
+   "group": "other words",
+   "place": null,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q02",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q02",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q03",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q03",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q03",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q04",
+   "group": "other words",
+   "place": null,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q04",
+   "group": "other words",
+   "place": 2,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q04",
+   "group": "other words",
+   "place": 6,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q05",
+   "group": "same words",
+   "place": 1,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q05",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q05",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q06",
+   "group": "other words",
+   "place": 4,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q06",
+   "group": "other words",
+   "place": 2,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q06",
+   "group": "other words",
+   "place": 2,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q07",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q07",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q07",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q08",
+   "group": "other words",
+   "place": null,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q08",
+   "group": "other words",
+   "place": 2,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q08",
+   "group": "other words",
+   "place": 4,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q09",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q09",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q09",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q10",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q10",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q10",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q11",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q11",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q11",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q12",
+   "group": "other words",
+   "place": 1,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q12",
+   "group": "other words",
+   "place": 1,
+   "section": false
+  },
+  {
+   "method": "hybrid",
+   "search": "q12",
+   "group": "other words",
+   "place": 1,
+   "section": false
+  },
+  {
+   "method": "keyword",
+   "search": "q13",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q13",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q13",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q14",
+   "group": "other words",
+   "place": 1,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q14",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q14",
+   "group": "other words",
+   "place": 1,
+   "section": false
+  },
+  {
+   "method": "keyword",
+   "search": "q15",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q15",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q15",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q16",
+   "group": "other words",
+   "place": null,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q16",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q16",
+   "group": "other words",
+   "place": 4,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q17",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q17",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q17",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q18",
+   "group": "other words",
+   "place": null,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q18",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q18",
+   "group": "other words",
+   "place": null,
+   "section": false
+  },
+  {
+   "method": "keyword",
+   "search": "q19",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q19",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q19",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q20",
+   "group": "other words",
+   "place": 6,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q20",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q20",
+   "group": "other words",
+   "place": 2,
+   "section": false
+  },
+  {
+   "method": "keyword",
+   "search": "q21",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q21",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q21",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q22",
+   "group": "other words",
+   "place": null,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q22",
+   "group": "other words",
+   "place": 2,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q22",
+   "group": "other words",
+   "place": null,
+   "section": false
+  },
+  {
+   "method": "keyword",
+   "search": "q23",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q23",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q23",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q24",
+   "group": "other words",
+   "place": 4,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q24",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q24",
+   "group": "other words",
+   "place": 1,
+   "section": false
+  },
+  {
+   "method": "keyword",
+   "search": "q25",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q25",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q25",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q26",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q26",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q26",
+   "group": "other words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q27",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "vector",
+   "search": "q27",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q27",
+   "group": "same words",
+   "place": 1,
+   "section": true
+  },
+  {
+   "method": "keyword",
+   "search": "q28",
+   "group": "other words",
+   "place": null,
+   "section": false
+  },
+  {
+   "method": "vector",
+   "search": "q28",
+   "group": "other words",
+   "place": 2,
+   "section": true
+  },
+  {
+   "method": "hybrid",
+   "search": "q28",
+   "group": "other words",
+   "place": null,
+   "section": false
+  },
+  {
+   "method": "keyword",
+   "search": "dev-02",
+   "group": "incidents",
+   "place": 4,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-02",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-02",
+   "group": "incidents",
+   "place": 6,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-03",
+   "group": "incidents",
+   "place": 2,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-03",
+   "group": "incidents",
+   "place": 4,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-03",
+   "group": "incidents",
+   "place": 3,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-04",
+   "group": "incidents",
+   "place": 2,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-04",
+   "group": "incidents",
+   "place": 3,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-04",
+   "group": "incidents",
+   "place": 3,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-05",
+   "group": "incidents",
+   "place": 5,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-05",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-05",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-06",
+   "group": "incidents",
+   "place": 5,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-06",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-06",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-07",
+   "group": "incidents",
+   "place": 1,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-07",
+   "group": "incidents",
+   "place": 4,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-07",
+   "group": "incidents",
+   "place": 2,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-08",
+   "group": "incidents",
+   "place": 2,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-08",
+   "group": "incidents",
+   "place": 5,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-08",
+   "group": "incidents",
+   "place": 3,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-11",
+   "group": "incidents",
+   "place": 4,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-11",
+   "group": "incidents",
+   "place": 2,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-11",
+   "group": "incidents",
+   "place": 3,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-12",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-12",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-12",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-13",
+   "group": "incidents",
+   "place": 1,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-13",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-13",
+   "group": "incidents",
+   "place": 2,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-14",
+   "group": "incidents",
+   "place": 3,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-14",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-14",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-17",
+   "group": "incidents",
+   "place": 3,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-17",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-17",
+   "group": "incidents",
+   "place": 6,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-18",
+   "group": "incidents",
+   "place": 5,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-18",
+   "group": "incidents",
+   "place": null,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-18",
+   "group": "incidents",
+   "place": 6,
+   "section": null
+  },
+  {
+   "method": "keyword",
+   "search": "dev-19",
+   "group": "incidents",
+   "place": 1,
+   "section": null
+  },
+  {
+   "method": "vector",
+   "search": "dev-19",
+   "group": "incidents",
+   "place": 2,
+   "section": null
+  },
+  {
+   "method": "hybrid",
+   "search": "dev-19",
+   "group": "incidents",
+   "place": 1,
+   "section": null
+  }
+ ]
+}

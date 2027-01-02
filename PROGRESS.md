@@ -52,8 +52,8 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 
 | Criterion | State |
 |---|---|
-| Keyword, vector and hybrid search compared on one labelled query set | **Not run yet.** All three are implemented and tested. The 42 questions and the rule for choosing were written first, in [evals/retrieval/README.md](evals/retrieval/README.md). It waits for the new recordings. |
-| The choice is recorded with its numbers, even if the simplest wins | Not yet |
+| Keyword, vector and hybrid search compared on one labelled query set | Done on 2 January 2027 with 42 questions. In the first three: keyword 26, vector 31, hybrid 29. |
+| The choice is recorded with its numbers, even if the simplest wins | Done. The simplest won: keyword search stays, by the rule that was written first. Vector search is much better for questions in other words and much worse for incidents. See [evals/retrieval/README.md](evals/retrieval/README.md). |
 
 ## Phase 6 acceptance criteria, web page
 

@@ -53,6 +53,10 @@ The search now also uses the headline of every metric and log line that is unusu
 
 **5. A mistake in a runbook must not stop the platform.** If one is badly written, loading fails, the old set stays, and `docker compose up` reports an error. The API still starts, because people must be able to report incidents.
 
+## Would vector search be better?
+
+It was measured on 2 January 2027, with the rule for choosing written first. Vector search turns a text into numbers, so that "the app hangs" and "requests time out" end up close together. For questions in other words it was far better: 14 of 14 in the first three, against 4. For real incidents it was far worse: 3 of 14, against 8. Sentinel searches for incidents, so keyword search stays. [The comparison](../../evals/retrieval/README.md) has the numbers, and what is still weak about keyword search.
+
 ## How it can fail
 
 | Situation | What happens |

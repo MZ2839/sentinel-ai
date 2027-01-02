@@ -108,6 +108,10 @@ A second or third suggestion that repeats a cause, or has no evidence, is now dr
 
 **Do not read too much into 7 against 6.** The two versions differ on one case. Five versions have now been compared on the same ten cases, and the more often that is done, the more likely it is that one of them wins by luck. This is what the held-out half is for.
 
+## All twenty development cases
+
+**The prediction, written before the run:** 16 of 20 for the rules, because nobody wrote a rule for the four cases with an API fault. 12 of 20 for the model, both with and without runbooks: the 7 it already had, and 5 of the new ten.
+
 ## How it can fail
 
 | Situation | What happens |
