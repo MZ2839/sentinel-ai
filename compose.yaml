@@ -57,6 +57,26 @@ services:
       start_period: 5s
     restart: unless-stopped
 
+  # The page for people. It passes /api on to the API, so both have one address.
+  web:
+    build: ./frontend
+    image: sentinel-web
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+      start_interval: 1s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
   # Carries out investigations and approved repairs. It joins two of the simulated company's
   # networks: one to read telemetry, and one that holds only the repair service. They exist
   # only once that company has been started, so this has to be asked for:
