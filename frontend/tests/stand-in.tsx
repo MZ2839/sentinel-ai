@@ -101,7 +101,7 @@ export function answer(answers: Answers): { method: string; path: string; body: 
     const path = url.replace("/api/v1", "").replace(/\?.*/, "");
     const method = options.method ?? "GET";
     sent.push({ method, path, body: options.body ? JSON.parse(String(options.body)) : undefined });
-    const found = answers[`${method} ${path}`];
+    const found = await answers[`${method} ${path}`];
     if (found instanceof Response) return found.clone();
     if (found === undefined)
       return Response.json({ error: { message: "Not found" } }, { status: 404 });

@@ -38,7 +38,11 @@ export function useLogIn() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: { email: string; password: string }) => post<UserOut>("/auth/login", body),
-    onSuccess: (user) => client.setQueryData(["me"], user),
+    onSuccess: (user) => {
+      // If an earlier login ended by itself, what that person had open is still here.
+      client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== "me" });
+      client.setQueryData(["me"], user);
+    },
   });
 }
 

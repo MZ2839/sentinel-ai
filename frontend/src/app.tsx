@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Route, Routes } from "react-router";
 import { ApiError } from "./api/client";
@@ -9,8 +9,17 @@ import { IncidentPage } from "./pages/incident";
 import { IncidentsPage } from "./pages/incidents";
 import { LoginPage } from "./pages/login";
 
-export const newClient = () =>
-  new QueryClient({
+export function newClient(): QueryClient {
+  // A login can end at any moment. Asking who is signed in then brings back the form. After a wrong
+  // password nobody was signed in, and asking would only clear the form.
+  const onError = (error: Error, asked?: unknown) => {
+    const loginEnded = error instanceof ApiError && error.status === 401;
+    if (loginEnded && asked !== "me" && client.getQueryData(["me"]))
+      client.invalidateQueries({ queryKey: ["me"] });
+  };
+  const client = new QueryClient({
+    queryCache: new QueryCache({ onError: (error, query) => onError(error, query.queryKey[0]) }),
+    mutationCache: new MutationCache({ onError: (error) => onError(error) }),
     defaultOptions: {
       queries: {
         // Asking again helps when the server is restarting. It does not help when it said no.
@@ -19,6 +28,8 @@ export const newClient = () =>
       },
     },
   });
+  return client;
+}
 
 export function App() {
   const [client] = useState(newClient);

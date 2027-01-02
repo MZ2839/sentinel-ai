@@ -69,6 +69,43 @@ test("a filter is kept in the address and sent to the API", async () => {
   expect(screen.getByLabelText("Status")).toHaveValue("escalated");
 });
 
+test("when the login ends, the form comes back", async () => {
+  const answers = forIncident("viewer");
+  answer(answers);
+  show("/incidents/i1");
+  expect(await screen.findByRole("heading", { name: "No emails" })).toBeVisible();
+  for (const path of Object.keys(answers)) {
+    answers[path] = Response.json(
+      { error: { message: "You are not signed in." } },
+      { status: 401 },
+    );
+  }
+  expect(await screen.findByLabelText("Password", {}, { timeout: 4_000 })).toBeVisible();
+
+  // Somebody else signs in, and sees nothing of what was open before.
+  Object.assign(answers, {
+    "POST /auth/login": user("operator"),
+    "GET /auth/me": user("operator"),
+    "GET /incidents/i1": new Promise(() => {}), // still loading
+  });
+  await userEvent.type(screen.getByLabelText("Email"), "other@example.com");
+  await userEvent.type(screen.getByLabelText("Password"), "a long password");
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(await screen.findByRole("button", { name: "Sign out" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "No emails" })).toBeNull();
+});
+
+test("a wrong password does not clear the form", async () => {
+  const sent = answer({ "GET /auth/me": nobody(), "POST /auth/login": nobody() });
+  show("/");
+  await userEvent.type(await screen.findByLabelText("Email"), "sam@example.com");
+  await userEvent.type(screen.getByLabelText("Password"), "wrong");
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByLabelText("Email")).toHaveValue("sam@example.com");
+  expect(sent.filter(({ path }) => path === "/auth/me")).toHaveLength(1);
+});
+
 test("without a connection it says so", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
   show("/");

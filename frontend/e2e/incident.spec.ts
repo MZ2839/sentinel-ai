@@ -116,6 +116,13 @@ test("signing out ends the session", async ({ browser }) => {
   await page.screenshot({ path: "test-results/sign-in.png" });
 });
 
+test("when a login ends by itself, the form comes back", async ({ browser }) => {
+  const operator = await person(browser, "operator");
+  await report(operator, "Labels do not print");
+  await operator.context().clearCookies();
+  await expect(operator.getByRole("button", { name: "Sign in" })).toBeVisible({ timeout: 20_000 });
+});
+
 test("a wrong password is refused without saying what was wrong", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Email").fill("nobody@example.com");
