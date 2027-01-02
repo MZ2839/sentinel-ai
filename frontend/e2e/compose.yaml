@@ -1,0 +1,63 @@
+# The browser tests: the built page in front of the real API and database, in containers that are
+# thrown away. Only the model, the evidence and the repair service are stand-ins. From frontend/:
+# docker compose -f e2e/compose.yaml run --build --rm tests
+# docker compose -f e2e/compose.yaml down
+name: sentinel-e2e
+
+services:
+  db:
+    image: pgvector/pgvector:pg18-trixie
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: only-for-tests
+      POSTGRES_DB: sentinel_test
+    tmpfs: ["/var/lib/postgresql"] # in memory, so every start is an empty database
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sentinel -d sentinel_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  # Named "api", because that is where the page's server sends requests.
+  api:
+    build: ../../backend
+    command: ["python", "/tests/browser/server.py"]
+    environment:
+      SENTINEL_DATABASE_URL: postgresql+psycopg://sentinel:only-for-tests@db:5432/sentinel_test
+      SENTINEL_COOKIE_SECURE: "false"
+    volumes:
+      - ../../backend/tests:/tests:ro
+      - ../../knowledge:/knowledge:ro
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  web:
+    build: ..
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  tests:
+    build: { context: .., target: e2e }
+    environment:
+      CI: ${CI:-}
+    ipc: host # Chromium needs more shared memory than a container gets
+    # On localhost, as people open it. Chromium insists on HTTPS for any other name.
+    network_mode: service:web
+    depends_on:
+      web: { condition: service_healthy }
