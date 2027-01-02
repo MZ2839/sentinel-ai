@@ -1,29 +1,14 @@
 /** The written report. The API makes it from stored records and has already escaped what others wrote. */
 
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useReport } from "../api/queries";
 import { Button, Card, Problem } from "./ui";
 
-export function Report({
-  incidentId,
-  reference,
-  updatedAt,
-}: {
-  incidentId: string;
-  reference: string;
-  updatedAt: string;
-}) {
+export function Report({ incidentId, reference }: { incidentId: string; reference: string }) {
   const [open, setOpen] = useState(false);
   const report = useReport(incidentId, open);
-  const client = useQueryClient();
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a change to the incident is the reason
-  useEffect(() => {
-    client.invalidateQueries({ queryKey: ["incident", incidentId, "report"] });
-  }, [client, incidentId, updatedAt]);
 
   function save() {
     const address = URL.createObjectURL(new Blob([report.data ?? ""], { type: "text/markdown" }));

@@ -1,6 +1,7 @@
 /** Everything the pages read or change, and how often it is read again. */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { get, getText, post } from "./client";
 import type {
   Decision,
@@ -92,6 +93,24 @@ export const useIncident = (id: string) =>
     queryFn: () => get<IncidentOut>(`/incidents/${id}`),
     refetchInterval: (query) => howOften(query.state.data?.status),
   });
+
+/**
+ * Reads every part of an incident again as soon as the incident itself has changed. Without this, a
+ * resolved incident would show a repair that still waits, because the pace drops at that moment.
+ */
+export function useFreshParts(id: string, updatedAt: string | undefined) {
+  const client = useQueryClient();
+  const seen = useRef<string>(undefined);
+  useEffect(() => {
+    if (seen.current && updatedAt && seen.current !== updatedAt) {
+      client.invalidateQueries({
+        queryKey: ["incident", id],
+        predicate: ({ queryKey }) => queryKey.length > 2, // the incident itself is new already
+      });
+    }
+    seen.current = updatedAt;
+  }, [client, id, updatedAt]);
+}
 
 /** The parts of one incident. They change together, so they are read at the same pace. */
 export const useEvents = (id: string, every: number) =>

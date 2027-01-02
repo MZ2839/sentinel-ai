@@ -158,6 +158,26 @@ test("a person says why when they end an incident", async () => {
   );
 });
 
+test("once an incident is resolved, its repair does not stay out of date", async () => {
+  const waiting: ExecutionOut = { ...done, status: "queued" };
+  const measured: ExecutionOut = { ...done, verifications: [{ ...check, passed: true }] };
+  const answers = forIncident("viewer", {
+    "GET /incidents/i1": { ...incident, status: "remediating" },
+    "GET /incidents/i1/remediations": [{ ...repair, status: "approved", execution: waiting }],
+  });
+  answer(answers);
+  show(PAGE);
+  expect(await screen.findByText(/It will be carried out in a moment/)).toBeVisible();
+
+  // From here on the page asks only every fifteen seconds, so this must not wait for the next time.
+  Object.assign(answers, {
+    "GET /incidents/i1": { ...incident, status: "resolved", updated_at: "2026-12-31T00:09:00Z" },
+    "GET /incidents/i1/remediations": [{ ...repair, status: "approved", execution: measured }],
+  });
+  expect(await screen.findByText("Resolved", {}, { timeout: 4_000 })).toBeVisible();
+  expect(await screen.findByText("Measurements show that it worked.")).toBeVisible();
+}, 10_000);
+
 test("it asks often only while something is happening", () => {
   expect(howOften("verifying")).toBeLessThan(howOften("resolved"));
   expect(howOften("investigating")).toBeLessThan(howOften(undefined));

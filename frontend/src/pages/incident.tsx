@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import {
   howOften,
   useEvents,
+  useFreshParts,
   useIncident,
   useInvestigate,
   useInvestigation,
@@ -20,6 +21,7 @@ import { canManage, duration, MOVES, time, what, who } from "../lib/words";
 export function IncidentPage({ user }: { user: UserOut }) {
   const { id = "" } = useParams();
   const incident = useIncident(id);
+  useFreshParts(id, incident.data?.updated_at);
   const every = howOften(incident.data?.status);
   const investigations = useInvestigations(id, every);
   const repairs = useRepairs(id, every);
@@ -81,11 +83,10 @@ export function IncidentPage({ user }: { user: UserOut }) {
         <Problem error={events.error} />
         <ol className="space-y-2 text-sm">
           {events.data?.map((event) => (
-            <li key={event.id} className="grid gap-x-4 sm:grid-cols-[12rem_1fr]">
+            <li key={event.id} className="grid gap-x-4 sm:grid-cols-[12rem_9rem_1fr]">
               <span className="text-soft">{time(event.created_at)}</span>
-              <span className="wrap-anywhere">
-                <strong className="font-medium">{who(event)}</strong> {what(event)}
-              </span>
+              <span className="font-medium wrap-anywhere">{who(event)}</span>
+              <span className="wrap-anywhere">{what(event)}</span>
             </li>
           ))}
         </ol>
@@ -95,7 +96,7 @@ export function IncidentPage({ user }: { user: UserOut }) {
           </p>
         )}
       </Card>
-      <Report incidentId={id} reference={data.reference} updatedAt={data.updated_at} />
+      <Report incidentId={id} reference={data.reference} />
     </div>
   );
 }
