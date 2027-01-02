@@ -130,3 +130,23 @@ test("a wrong password is refused without saying what was wrong", async ({ page 
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
 });
+
+// Keep this one last, because it uses up the sign-ins that are allowed for the next two seconds.
+test("a flood of sign-ins is stopped before it reaches the API", async ({ request }) => {
+  const answers = await Promise.all(
+    Array.from({ length: 40 }, (_, n) =>
+      request.post("/api/v1/auth/login", {
+        data: { email: `guess-${n}@example.com`, password: "wrong" },
+      }),
+    ),
+  );
+  const count = (status: number) => answers.filter((each) => each.status() === status).length;
+  expect(count(401)).toBeGreaterThanOrEqual(10);
+  expect(count(429)).toBeGreaterThanOrEqual(15);
+  expect(count(401) + count(429)).toBe(40);
+  // Only signing in is limited.
+  const others = await Promise.all(
+    Array.from({ length: 40 }, () => request.get("/api/v1/incidents")),
+  );
+  expect(new Set(others.map((each) => each.status()))).toEqual(new Set([401]));
+});

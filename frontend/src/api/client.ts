@@ -39,6 +39,7 @@ async function explain(response: Response): Promise<string> {
         .join(". ");
     }
   }
+  if (response.status === 429) return "Too many people are signing in. Try again in a few seconds.";
   return `Sentinel answered with an error (${response.status}).`;
 }
 
