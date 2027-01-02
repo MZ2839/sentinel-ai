@@ -18,8 +18,8 @@ One backend codebase runs as two processes: a web API and a background worker. T
 
 ```mermaid
 flowchart LR
-    operator([Operator]) --> spa[React app]
-    spa -->|REST and SSE| api
+    operator([Operator]) --> web[Web page, served by nginx]
+    web -->|passes /api on| api
 
     subgraph platform[Sentinel platform]
         api[FastAPI app]
@@ -38,7 +38,6 @@ flowchart LR
     worker -.->|only when enabled| cloud
 
     subgraph demo[Demo company]
-        web[parcels-web] --> papi[parcels-api]
         traffic[traffic] --> papi
         papi --> pdb[(parcels-db)]
         papi --> redis[(Redis)]
@@ -61,16 +60,17 @@ flowchart LR
     worker -->|read only| loki
     worker -->|approved actions only| control
     control --> redis
-    api -.->|simulation lab, Phase 6| faults
 ```
 
 The demo company is a fictional parcel service, "Kookaburra Parcels". Customers book parcels through the API, which queues notification messages for a worker to send.
 
 **No component has access to the Docker daemon.** `ops-control` offers a few fixed endpoints, such as resuming the worker. To restart a service, it asks the service to exit and Docker's restart policy brings it back. `fault-injector` is separate and has different credentials, so the path that repairs things cannot break them.
 
-**Not built yet.** `parcels-web` waits until a fault needs it, and until then `traffic` calls the API directly.
+**The web page** is built into static files, and nginx passes `/api` on. Everything has one address, so the login cookie is first-party and the API needs no permission for other websites. The page asks for news every two seconds while Sentinel works and every 15 seconds otherwise. It decides nothing: the API checks every request again.
 
-**Keeping the answer hidden.** Sentinel's worker joins `kookaburra-telemetry`, which holds Prometheus and Loki. It also joins `kookaburra-control`, which holds only `ops-control`. It joins no others, and the API joins neither. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`. The simulation lab in Phase 6 will need a new, authenticated route to it.
+**Not built.** `parcels-web`, because no fault needs it. `traffic` calls the API directly. The simulation lab page was cut, as the plan allows, so nothing that people can reach can start a fault.
+
+**Keeping the answer hidden.** Sentinel's worker joins `kookaburra-telemetry`, which holds Prometheus and Loki. It also joins `kookaburra-control`, which holds only `ops-control`. It joins no others, and the API joins neither. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`.
 
 **Another company's service.** `address-lookup` stands for a supplier. Bookings depend on it, and nothing about it is collected, because nobody can read a supplier's logs. The investigator sees only how long the bookings API waited for it.
 
@@ -214,13 +214,13 @@ Versions were read from the package registries on 26 December 2026. Exact versio
 | **FastAPI** 0.168 | HTTP API, validation, API docs | Django, Litestar | Typed, common in AI roles, small | No built-in admin or login. Scales by adding processes. | Phase 1 |
 | **SQLAlchemy** 2.1, **Alembic** 1.20 | Database access and migrations | SQLModel, raw SQL | Mature, with full control of transactions | Learning curve. Used synchronously for simplicity. | Phase 1 |
 | **PostgreSQL 18** | All platform data | MySQL, SQLite | Relational data, JSON, text search, vectors and queueing in one place | 19.0 is brand new, so stay on 18. Scales with larger instances and read replicas. | Phase 1 |
-| **Procrastinate** 3.12 | Background jobs stored in PostgreSQL | Celery, ARQ, Dramatiq | Survives restarts, needs no extra server, and jobs commit with the data they relate to | Suits hundreds of jobs a second, not many thousands | Phase 3 |
+| **A PostgreSQL table** | Background jobs | Procrastinate, Celery, ARQ | The job and the incident are saved together or not at all, and nothing more has to run. Procrastinate was planned, and one table with `SKIP LOCKED` turned out to be enough. | The worker asks for work every two seconds. Suits a few jobs a minute. | Phase 3 |
 | **Prometheus** | Metrics store and queries | InfluxDB, CloudWatch | Industry standard, realistic for operations work | Single node | Phase 2 |
 | **Loki and Alloy** | Log store and collection | OpenSearch, files | Light, with label-based queries. Alloy replaces Promtail, which reached end of life in March 2026. | Weak at full-text search over huge volumes | Phase 2 |
 | **LangGraph** 1.3 | Runs the investigation steps | Plain Python, Temporal, Pydantic AI | See below | Fast-changing API | Only if the model can ask for more evidence |
 | **Ollama** | Local model server | llama.cpp, vLLM, LM Studio | Simple on Windows and Mac, supports schema-constrained output | One user at a time in practice. vLLM is better for concurrency. | Phase 3 |
 | **pgvector** 1.0 | Vector search | Qdrant, Chroma | No second database to keep in step | Standard vectors index up to 2,000 dimensions. Consider Qdrant at millions of chunks. | Phase 4 |
-| **React** 19, **Vite** 8, **TypeScript**, **Tailwind** 4, **shadcn/ui**, **Recharts** | Web interface | Next.js, Vue | See below | No server rendering | Phase 6 |
+| **React** 19, **Vite** 8, **TypeScript**, **Tailwind** 4, **TanStack Query** 5 | Web interface | Next.js, Vue | See below | No server rendering. No component library and no charts: six small components were enough. | Phase 6 |
 | **Pytest, Ruff, Pyright, Vitest, Playwright, GitHub Actions** | Tests and quality checks | mypy, Jest, Cypress | Standard and fast | | Phase 1, 6 |
 
 ### Two choices that need explaining
@@ -532,6 +532,7 @@ flowchart LR
 | Replayed or stale approval | Expiry, and one execution per request enforced by the database |
 | Stolen or misused account | Argon2 password hashing, HTTP-only session cookies, three roles: viewer, operator, approver. Sessions are stored in the database, so signing out and role changes apply at once. |
 | Password guessing | Five failures for one email block it for 15 minutes. The same answer is given whether or not the account exists. |
+| Hostile text in a report, a log line or an answer reaches someone's browser | The page shows text as text. HTML, links and pictures are left out of the written report. A Content Security Policy allows only the page's own scripts and no other address. |
 | Another website using a signed-in browser | `SameSite=Strict` cookie, and changes are refused when the browser's `Sec-Fetch-Site` label shows another origin |
 | An endpoint added without protection | A test checks every route in the app |
 | A repair service that is misused or has a bug | Fixed routes and no free-form input, a secret token, no published port, and a Redis user that can only delete the pause flag |
@@ -574,7 +575,7 @@ sentinel-ai/
 ├── scenarios/                   Fault definitions and answers
 ├── knowledge/                   Runbooks and articles
 ├── evals/                       Cases, answers, recordings, runner, scorer, results
-├── frontend/
+├── frontend/                    Web page, its nginx settings, and browser tests in e2e/
 ├── docs/                        Decision records and guides
 └── .github/workflows/
 ```

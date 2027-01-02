@@ -4,6 +4,10 @@
 
 Sentinel AI investigates IT incidents in a small simulated company. It gathers evidence from logs, metrics and runbooks, explains the likely cause with citations, proposes a fix from a fixed list, and acts only after a person approves. It then measures whether the fix worked.
 
+![The page of one incident. A repair waits for a decision, with the exact action and target, above the diagnosis and the evidence that it cites.](docs/images/decision.png)
+
+*The picture is from the browser tests, where a prepared answer takes the place of the AI.*
+
 The company, its customers and its faults are simulated. That is deliberate: because every fault is injected, its true cause is known, so the accuracy of each diagnosis can be measured.
 
 ## Status
@@ -25,7 +29,7 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | A cloud model instead of the local one | Off by default. Built and tested without a real key, so never used. |
 | A written report of each incident, made from stored records and without AI | Working |
 | Evaluation against baselines, with confidence intervals | Working on [ten development cases](evals/README.md). Ten more are kept aside and not recorded yet. |
-| Web interface | Planned |
+| Web page to report, follow, approve and read an incident | Working, and tested in a real browser with a prepared answer in place of the AI |
 
 ## How it works
 
@@ -102,6 +106,8 @@ The investigator has to gather evidence to tell the faults of a family apart, be
 | An approval covers one exact request by its hash, and everything is checked again just before the repair | [remediation/service.py](backend/src/sentinel/remediation/service.py) |
 | Only measurements can show that a repair worked, never the model or the repair's own reply | [checks.py](backend/src/sentinel/remediation/checks.py) |
 | The incident report says whether a measurement or only a person called it resolved, and hostile text cannot add a link to it | [render.py](backend/src/sentinel/reports/render.py) |
+| The browser tests run the built page, the real API and a real database, and found a mistake that the unit tests had missed | [incident.spec.ts](frontend/e2e/incident.spec.ts) |
+| The page's types are made from the API's own description, and a test fails when the two differ | [openapi.py](backend/src/sentinel/api/openapi.py) |
 | No component can use the Docker socket, including log collection | [compose.demo.yaml](compose.demo.yaml) |
 
 ## Results so far
@@ -151,10 +157,12 @@ The guides to [the diagnosis](docs/learning/phase-3-diagnosis.md) and [the repai
 | Suite | Tests | Runs in CI |
 |---|---|---|
 | Platform, unit and PostgreSQL integration | 592 | Yes |
+| Web page, unit | 23 | Yes |
+| Web page in a real browser, with the real API and database | 6 | Yes |
 | Simulated company, unit | 65 | Yes |
 | Live faults and their repairs, in the running stack | 12 | No, they take about 9 minutes and run locally |
 
-Both projects are also checked by Ruff and by Pyright in strict mode.
+The Python projects are also checked by Ruff and by Pyright in strict mode, and the page by Biome and TypeScript.
 
 ## Run it
 
@@ -171,7 +179,9 @@ There is no public sign-up, so create an account. This asks for a password of at
 docker compose exec api sentinel-user create --email you@example.com --name "Your Name" --role operator
 ```
 
-Open <http://localhost:8000/docs> and run `POST /api/v1/auth/login`, or use the command line:
+Open <http://localhost:8080> and sign in. That page needs nothing else.
+
+To use the API without the page, open <http://localhost:8000/docs> and run `POST /api/v1/auth/login`, or use the command line:
 
 ```bash
 curl -c cookies.txt localhost:8000/api/v1/auth/login -H "Content-Type: application/json" \
@@ -181,7 +191,7 @@ curl -b cookies.txt localhost:8000/api/v1/incidents -H "Content-Type: applicatio
 rm cookies.txt        # anyone with this file can act as you until you sign out
 ```
 
-The API only accepts connections from your own computer.
+The page and the API only accept connections from your own computer.
 
 Investigations need two more things:
 
@@ -238,6 +248,13 @@ export SENTINEL_TEST_DATABASE_URL="postgresql+psycopg://sentinel:<password>@loca
 uv run pytest
 ```
 
+The page is in `frontend/`. With Node 26: `npm ci`, then `npm run check`, `npm test` and `npm run dev`. The browser tests need only Docker:
+
+```bash
+docker compose -f frontend/e2e/compose.yaml run --build --rm tests
+docker compose -f frontend/e2e/compose.yaml down
+```
+
 The simulated company is a separate project in `demo/`, with the same commands. Its live tests start each fault in the running stack and take a few minutes:
 
 ```bash
@@ -261,6 +278,7 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-3-diagnosis.md](docs/learning/phase-3-diagnosis.md): guided tour of the AI diagnosis and its checks
 - [docs/learning/phase-3-repairs.md](docs/learning/phase-3-repairs.md): guided tour of approval, repair and measurement
 - [docs/learning/phase-3-report.md](docs/learning/phase-3-report.md): guided tour of the written incident report
+- [docs/learning/phase-6-web.md](docs/learning/phase-6-web.md): guided tour of the web page
 - [docs/learning/phase-7-limits.md](docs/learning/phase-7-limits.md): guided tour of the limits and of the cloud provider that stays off
 - [docs/learning/phase-7-api-faults.md](docs/learning/phase-7-api-faults.md): guided tour of the faults that make bookings fail, and of two more repairs
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief
