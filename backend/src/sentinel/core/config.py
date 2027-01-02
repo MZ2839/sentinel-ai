@@ -1,7 +1,9 @@
 """Application settings, read from SENTINEL_* environment variables or a .env file."""
 
 from decimal import Decimal
+from ipaddress import ip_address
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -64,9 +66,14 @@ class ModelSettings(BaseSettings):
         if self.llm_provider == "ollama":
             # Ollama sends prompts for models with these names to its own servers, whatever the
             # switch says, and it does not say what they cost.
-            if self.llm_model.endswith("cloud"):
+            if self.llm_model.strip().lower().endswith("cloud"):
                 raise ValueError(
                     "cloud models are not allowed, because evidence would leave the company"
+                )
+            if not _is_nearby(self.ollama_url):
+                raise ValueError(
+                    "SENTINEL_OLLAMA_URL has to lead to this computer or its own network,"
+                    " because evidence would leave the company"
                 )
             return self
         if not self.allow_external_models:
@@ -77,3 +84,15 @@ class ModelSettings(BaseSettings):
         if not (self.anthropic_api_key and self.anthropic_api_key.get_secret_value()):
             raise ValueError("SENTINEL_ANTHROPIC_API_KEY is not set")
         return self
+
+
+def _is_nearby(url: str) -> bool:
+    """Whether an address stays on this computer or in a private network."""
+    host = urlsplit(url).hostname
+    if not host:
+        return False
+    try:
+        return ip_address(host).is_private  # this includes loopback addresses
+    except ValueError:
+        # A name without dots is another container or a computer in the same network.
+        return "." not in host or host == "host.docker.internal"

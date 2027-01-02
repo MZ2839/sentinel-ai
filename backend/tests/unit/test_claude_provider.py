@@ -243,6 +243,42 @@ def test_changing_the_provider_is_only_a_setting() -> None:
         assert (model.model, model.external) == (MODEL, True)
 
 
-def test_the_switch_alone_does_not_let_ollama_send_evidence_away() -> None:
+@pytest.mark.parametrize("model", ["gemma4:cloud", "gpt-oss:120b-Cloud", "gemma4:CLOUD "])
+def test_the_switch_alone_does_not_let_ollama_send_evidence_away(model: str) -> None:
     with pytest.raises(ValidationError, match="cloud models are not allowed"):
-        ModelSettings(llm_model="gemma4:cloud", allow_external_models=True)
+        ModelSettings(llm_model=model, allow_external_models=True)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://ollama.com",
+        "http://models.example.com:11434",
+        "http://8.8.8.8:11434",
+        "http://[2001:4860:4860::8888]:11434",
+        "http://localhost@example.com",
+        "http://localhost.example.com",
+        "http://host.docker.internal.example.com",
+        "localhost:11434",
+        "",
+    ],
+)
+def test_ollama_has_to_be_on_this_computer_or_its_own_network(url: str) -> None:
+    """The name of the provider says nothing about where the address leads."""
+    with pytest.raises(ValidationError, match="OLLAMA_URL"):
+        ModelSettings(ollama_url=url, allow_external_models=True)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost:11434",
+        "http://host.docker.internal:11434",
+        "http://ollama:11434",  # another container
+        "http://127.0.0.1:11434",
+        "http://192.168.1.20:11434",
+        "http://[::1]:11434",
+    ],
+)
+def test_an_address_nearby_is_allowed(url: str) -> None:
+    assert ModelSettings(ollama_url=url).ollama_url == url
