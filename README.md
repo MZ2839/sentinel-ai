@@ -152,13 +152,13 @@ A wrong diagnosis must not end as a success. A wrong repair that a person approv
 
 | Suite | Tests | Runs in CI |
 |---|---|---|
-| Platform, unit and PostgreSQL integration | 817 | Yes |
+| Platform, unit and PostgreSQL integration | 819 | Yes |
 | Web page, unit | 23 | Yes |
 | Web page in a real browser, with the real API and database | 7 | Yes |
 | Simulated company, unit | 66 | Yes |
 | Live faults and their repairs, in the running stack | 13 | No, they take about 9 minutes and run locally |
 
-One of the 817 is expected to fail. It marks a runbook that the search ranks too low, and it has been left alone on purpose.
+One of the 819 is expected to fail. It marks a runbook that the search ranks too low, and it has been left alone on purpose.
 
 The Python projects are also checked by Ruff and by Pyright in strict mode, and the page by Biome and TypeScript.
 
