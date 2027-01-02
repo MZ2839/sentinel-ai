@@ -1,6 +1,6 @@
 # Evaluation cases
 
-Twenty incidents with known answers. They will be used to measure how often Sentinel AI names the right cause, and to compare it with simpler methods.
+Forty incidents with known answers. They are used to measure how often Sentinel AI names the right cause, and to compare it with simpler methods.
 
 **State:** the cases and answers are written, and the ten development cases are recorded. [The first run](results/2026-12-29T093448Z-development.md) scored the development cases: 10 of 10 for simple rules and 5 of 10 for the full version. After [two rounds of changes](../docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) the full version gets [7 of 10](results/2026-12-30T070204Z-development.md). The held-out cases are not recorded. All data comes from a simulated company.
 
@@ -9,6 +9,7 @@ Twenty incidents with known answers. They will be used to measure how often Sent
 | `cases.toml` | What the user reported, where the evidence comes from, and what was done to the simulated company |
 | `answers.toml` | The right cause for each case, and why |
 | `recordings/` | The evidence for each case, made by `record.py`. Two development cases use older recordings in `backend/tests/recordings/`. |
+| `sessions.py` | Plays the steps that the cases come from, each session in its own copy of the simulated company |
 | `run.sh` | Starts the evaluation. `run.py`, `rules.py`, `scoring.py` and `report.py` do the work. |
 | `results/` | What each run found, with the version and settings that produced it |
 
@@ -20,20 +21,27 @@ None of this is ever copied into Sentinel's images. Only a case's title and desc
 |---|---|---|
 | Purpose | Find mistakes and correct them | Find out how good the final version is |
 | How often it is run | As often as needed | Once, on the final configuration |
-| Evidence | Recorded. Eight cases were read back from Prometheus and Loki, and two are earlier recordings. | Four unattended sessions, 6 hours 51 minutes in total |
+| Evidence of cases 01 to 10 | Eight were read back from Prometheus and Loki, and two are earlier recordings | Recorded by sessions 1 to 4 |
+| Evidence of cases 11 to 20 | Recorded by sessions 5 to 7 | Recorded by sessions 8 to 10 |
 
-| Situation | Development | Held out |
+| What is wrong | Development | Held out |
 |---|---|---|
-| `kp-q1` | 3 | 3 |
-| `kp-q2` | 2 | 2 |
-| `kp-q3` | 2 | 2 |
-| No fault is active | 3 | 3, one of them after emails were deleted |
+| `kp-q1`, the email worker is paused | 4 | 4 |
+| `kp-q2`, one bad message | 3 | 2 |
+| `kp-q3`, too many bookings | 3 | 2 |
+| `kp-a1`, database connections are not given back | 2 | 2 |
+| `kp-a2`, another company's service is slow | 2 | 2 |
+| `kp-a3`, a wrong time limit was deployed | **0** | 3 |
+| Waiting emails were deleted | 0 | 1 |
+| Nothing is wrong any more, or nothing ever was | 6 | 4 |
 
-Cases made close together share some of their history. They always stay in the same half, so that nothing learned from one half gives away the other.
+`kp-a3` is only in the held-out half on purpose. It shows what happens with a fault that nobody has tuned for. It does have a runbook, as it would in a real company.
+
+Cases made close together share some of their history. They always stay in the same half, so that nothing learned from one half gives away the other. Each session begins with 75 quiet minutes, because the evidence reaches back an hour.
 
 ## How the answers were chosen
 
-They were written before the held-out cases were recorded and before anything was scored. A label chosen after seeing a result tends to agree with it. Claude wrote them at the developer's request. It read them all again on 31 December 2026, before any held-out case was scored, and the developer left the open questions to it. No second person has checked them, so they are weaker than labels from two people. To review one, or to write a new one:
+They were written before the cases they belong to were recorded or scored. A label chosen after seeing a result tends to agree with it. Claude wrote them at the developer's request. It read them all again on 31 December 2026, before any held-out case was scored, and the developer left the open questions to it. No second person has checked them, so they are weaker than labels from two people. To review one, or to write a new one:
 
 1. Read the case, then the fault's file in [`scenarios/`](../scenarios/README.md).
 2. Choose from the list in [`causes.py`](../backend/src/sentinel/investigations/causes.py), or write `none` if nothing is wrong with the company's systems.
@@ -66,13 +74,13 @@ Most are quick. These are open to argument:
 | `no-runbooks` | Yes | No | Yes |
 | `full` | Yes | Yes | Yes |
 
-The rules were written by someone who knew the three faults, and they can never find anything else. The model chooses from 21 causes. The rules are therefore a hard baseline on these cases and a poor product.
+The rules were written by someone who knew the three email faults, and they can never find anything else. No rules were added for the three API faults, on purpose. The rules are therefore a hard baseline on the email cases, and the API cases show whether the model finds what nobody wrote a rule for. Writing three more rules would be easy, and then the next new fault would be missed in the same way. The model chooses from 21 causes, or says that it does not know.
 
 ## Limits
 
-- **Twenty cases are few.** At 80% correct, the 95% confidence interval runs from about 58% to 92%. Ten held-out cases say even less. Results will show large differences only.
-- **Three faults from one family.** Nothing here shows how Sentinel would do on other kinds of fault.
+- **Twenty held-out cases are few.** At 80% correct, the 95% confidence interval runs from about 58% to 92%. Results show large differences only.
+- **Six faults from two families.** Nothing here shows how Sentinel would do on other kinds of fault.
 - **The halves are not equally hard.** Only the held-out half has faults that have been running for longer than two minutes, and more of its reports are vague or misleading.
-- **The development cases are familiar.** Most come from earlier trials whose results are already known, so a good result on them proves little.
+- **The first ten development cases are familiar.** Most come from earlier trials whose results are already known, so a good result on them proves little.
 - **One author.** Claude wrote the faults, the runbooks, these reports and the answers. Nobody independent has checked a label, so a shared misunderstanding would not show.
 - **Evidence read back later is slightly more complete.** Repeating the four investigations of 28 December gave the same metrics and the same "unusual" marks. Only the last two or three seconds of logs differed.

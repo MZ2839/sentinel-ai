@@ -17,7 +17,7 @@ From `backend/`. Neither command needs a model or a key.
 1. `uv run pytest tests/unit/test_limits.py tests/unit/test_claude_provider.py`
 2. `SENTINEL_LLM_PROVIDER=anthropic uv run python -c "from sentinel.core.config import ModelSettings; ModelSettings()"`. It is refused, and the error names the switch.
 
-To really use it, set the lines that [.env.example](../../.env.example) explains. **This costs money and sends evidence to Anthropic.** An investigation that needs one answer would cost about US$0.03 to US$0.10 with `claude-opus-5-6`, estimated from the size of the local model's questions. The evaluation asks 20 questions when each development case is tried once, and 100 with `--repeats 5`. The limit is for each investigation, not for all of them. Anthropic keeps what is sent to this model for 30 days.
+To really use it, set the lines that [.env.example](../../.env.example) explains. **This costs money and sends evidence to Anthropic.** An investigation that needs one answer would cost about US$0.03 to US$0.10 with `claude-opus-5-6`, estimated from the size of the local model's questions. The evaluation asks at least 40 questions when each of the twenty development cases is tried once, and 200 with `--repeats 5`. The limit is for each investigation, not for all of them. Anthropic keeps what is sent to this model for 30 days.
 
 ## Read the code in this order
 

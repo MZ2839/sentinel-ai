@@ -2,7 +2,8 @@
 
 If these do as well as the model, the model adds nothing on these cases, and the results have to
 say so. The comparison is not quite fair to the model. Whoever wrote the rules knew the three
-faults, and rules can only ever find what they were written for. The model chooses from 21 causes.
+email faults, and rules can only ever find what they were written for. The model chooses from 21
+causes. There are no rules for the API faults on purpose, which shows what a new fault does to them.
 """
 
 from sentinel.evidence.catalogue import METRICS, Metric, Service
