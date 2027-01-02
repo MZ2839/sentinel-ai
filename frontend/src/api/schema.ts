@@ -428,10 +428,7 @@ export interface components {
       category?: components["schemas"]["Category"] | null;
       /** Description */
       description: string;
-      /**
-       * Service
-       * @description Service slug
-       */
+      /** Service */
       service?: string | null;
       /** @default p3 */
       severity: components["schemas"]["Severity"];

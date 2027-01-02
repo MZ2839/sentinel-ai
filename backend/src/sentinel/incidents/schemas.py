@@ -10,9 +10,20 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from sentinel.incidents.models import Category, EventType, Severity
 from sentinel.incidents.state_machine import Actor, IncidentStatus
 
-Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=200)]
-LongText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)]
-Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2_000)]
+# PostgreSQL cannot store this character in a text.
+NO_NUL = r"^[^\x00]*$"
+
+
+def _text(min_length: int, max_length: int) -> StringConstraints:
+    return StringConstraints(
+        strip_whitespace=True, min_length=min_length, max_length=max_length, pattern=NO_NUL
+    )
+
+
+Title = Annotated[str, _text(3, 200)]
+LongText = Annotated[str, _text(1, 10_000)]
+Note = Annotated[str, _text(1, 2_000)]
+Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,64}$")]
 
 
 class _Request(BaseModel):
@@ -25,7 +36,7 @@ class IncidentCreate(_Request):
     description: LongText
     severity: Severity = Severity.P3
     category: Category | None = None
-    service: str | None = Field(default=None, description="Service slug")
+    service: Slug | None = None
 
 
 class IncidentUpdate(_Request):
@@ -34,7 +45,7 @@ class IncidentUpdate(_Request):
     version: int = Field(description="The version you last read")
     severity: Severity | None = None
     category: Category | None = None
-    service: str | None = None
+    service: Slug | None = None
 
     @model_validator(mode="after")
     def severity_cannot_be_cleared(self) -> Self:
@@ -58,11 +69,11 @@ class IncidentSort(StrEnum):
 class IncidentQuery(_Request):
     status: list[IncidentStatus] = []
     severity: list[Severity] = []
-    service: str | None = None
-    search: str | None = Field(default=None, max_length=200)
+    service: Slug | None = None
+    search: str | None = Field(default=None, max_length=200, pattern=NO_NUL)
     sort: IncidentSort = IncidentSort.NEWEST
     limit: int = Field(default=25, ge=1, le=100)
-    offset: int = Field(default=0, ge=0)
+    offset: int = Field(default=0, ge=0, le=1_000_000)
 
 
 class _Response(BaseModel):

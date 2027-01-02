@@ -38,11 +38,25 @@ def test_create_and_read(client: TestClient) -> None:
 
 @pytest.mark.parametrize(
     "fields",
-    [{"title": "  "}, {"severity": "p9"}, {"description": ""}, {"severty": "p1"}],
+    [
+        {"title": "  "},
+        {"severity": "p9"},
+        {"description": ""},
+        {"severty": "p1"},
+        # PostgreSQL cannot store these two, which would be an error of ours and not of the sender.
+        {"title": "Broken \x00 title"},
+        {"description": "Broken \x00 text"},
+        {"service": "\x00"},
+    ],
 )
 def test_invalid_input_is_rejected(client: TestClient, fields: dict[str, str]) -> None:
     body = {"title": "Valid title", "description": "Valid", **fields}
     assert client.post(URL, json=body).status_code == 422
+
+
+@pytest.mark.parametrize("query", ["search=%00", "service=%00", f"offset={10**20}"])
+def test_a_list_cannot_be_asked_for_the_impossible(client: TestClient, query: str) -> None:
+    assert client.get(f"{URL}?{query}").status_code == 422
 
 
 def test_unknown_service_and_incident(client: TestClient) -> None:

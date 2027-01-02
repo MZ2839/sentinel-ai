@@ -79,6 +79,7 @@
        {
         "maxLength": 2000,
         "minLength": 1,
+        "pattern": "^[^\\x00]*$",
         "type": "string"
        },
        {
@@ -330,19 +331,20 @@
      "description": {
       "maxLength": 10000,
       "minLength": 1,
+      "pattern": "^[^\\x00]*$",
       "title": "Description",
       "type": "string"
      },
      "service": {
       "anyOf": [
        {
+        "pattern": "^[a-z0-9-]{1,64}$",
         "type": "string"
        },
        {
         "type": "null"
        }
       ],
-      "description": "Service slug",
       "title": "Service"
      },
      "severity": {
@@ -352,6 +354,7 @@
      "title": {
       "maxLength": 200,
       "minLength": 3,
+      "pattern": "^[^\\x00]*$",
       "title": "Title",
       "type": "string"
      }
@@ -599,6 +602,7 @@
      "service": {
       "anyOf": [
        {
+        "pattern": "^[a-z0-9-]{1,64}$",
         "type": "string"
        },
        {
@@ -1127,6 +1131,7 @@
        {
         "maxLength": 2000,
         "minLength": 1,
+        "pattern": "^[^\\x00]*$",
         "type": "string"
        },
        {
@@ -1373,6 +1378,7 @@
       "schema": {
        "anyOf": [
         {
+         "pattern": "^[a-z0-9-]{1,64}$",
          "type": "string"
         },
         {
@@ -1390,6 +1396,7 @@
        "anyOf": [
         {
          "maxLength": 200,
+         "pattern": "^[^\\x00]*$",
          "type": "string"
         },
         {
@@ -1426,6 +1433,7 @@
       "required": false,
       "schema": {
        "default": 0,
+       "maximum": 1000000,
        "minimum": 0,
        "title": "Offset",
        "type": "integer"
