@@ -65,7 +65,7 @@ def repair(action: str) -> object:
         f"""
 import os, httpx2
 headers = {{"Authorization": "Bearer " + os.environ["DEMO_OPS_TOKEN"]}}
-print(httpx2.post("http://ops-control:8200/actions/{action}", headers=headers).text)
+print(httpx2.post("http://ops-control:8200/actions/{action}", headers=headers, timeout=20).text)
 """,
     )
 
@@ -94,14 +94,12 @@ with ThreadPoolExecutor() as pool:
     ]
 
 
+def compose(*arguments: str) -> None:
+    subprocess.run([*COMPOSE, *arguments], cwd=ROOT, check=True, capture_output=True, timeout=60)
+
+
 def fault(*arguments: str) -> None:
-    subprocess.run(
-        [*COMPOSE, "exec", "-T", "fault-injector", "fault", *arguments],
-        cwd=ROOT,
-        check=True,
-        capture_output=True,
-        timeout=60,
-    )
+    compose("exec", "-T", "fault-injector", "fault", *arguments)
 
 
 def measure(condition: Condition) -> float | None:
@@ -166,6 +164,17 @@ def test_a_repair_works(fault_id: str, action: str, changes_again: bool) -> None
     wait_for(BASELINE)
     assert repair(action) == {"action": action, "changed": changes_again}
     fault("reset")
+
+
+def test_a_restart_that_the_api_cannot_take_is_refused_and_withdrawn() -> None:
+    wait_for(BASELINE)
+    compose("stop", "parcels-api")
+    try:
+        refusal = {"detail": "The API did not take the request. Nothing was restarted."}
+        assert repair("restart_api") == refusal
+    finally:
+        compose("start", "parcels-api")
+    wait_for(BASELINE)  # a request left behind would have stopped the API again by now
 
 
 def test_telemetry_never_mentions_the_simulation() -> None:

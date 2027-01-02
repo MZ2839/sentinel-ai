@@ -120,8 +120,8 @@ services:
       - +lpush
       - +set
       - +del
-      # Repairs only. %W means write without reading. It can delete the first two, and it can
-      # only set the third.
+      # Repairs only. %W means write without reading. It can delete all three, and only set the
+      # last one.
       - --user
       - ops
       - "on"
@@ -131,7 +131,7 @@ services:
       - +@connection
       - -@dangerous
       - +del
-      - "(%W~parcels-api:restart +set)"
+      - "(%W~parcels-api:restart +set +del)"
     networks: [company]
     healthcheck:
       # Any reply will do. No user is allowed in without a password, including this check.

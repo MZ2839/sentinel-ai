@@ -39,7 +39,7 @@ SETTLE_SECONDS = 180  # how long to wait for a healthy system before giving up
 _REPAIR = """
 import os, sys, httpx2
 headers = {"Authorization": "Bearer " + os.environ["OPS_TOKEN"]}
-reply = httpx2.post(f"http://127.0.0.1:8200/actions/{sys.argv[1]}", headers=headers)
+reply = httpx2.post(f"http://127.0.0.1:8200/actions/{sys.argv[1]}", headers=headers, timeout=20)
 print(reply.raise_for_status().text)
 """
 

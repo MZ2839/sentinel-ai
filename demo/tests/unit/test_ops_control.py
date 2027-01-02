@@ -32,13 +32,30 @@ def count_keys(redis: Redis) -> int:
     return redis.dbsize()  # pyright: ignore[reportUnknownMemberType]
 
 
-def test_a_restart_is_only_asked_for_and_the_request_ends_by_itself(
-    client: TestClient, redis: Redis
+def test_a_restart_is_only_asked_for_and_counts_once_the_api_has_taken_the_request(
+    redis: Redis,
 ) -> None:
+    left: list[int] = []
+
+    def api_takes_it(seconds: float) -> None:
+        left.append(redis.ttl(RESTART))
+        assert count_keys(redis) == 1
+        assert seconds < left[0]  # or the request could end by itself and look as if it was taken
+        redis.getdel(RESTART)
+
+    app = create_app(redis, TOKEN, wait=api_takes_it)
+    client = TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"})
     result = client.post("/actions/restart_api").json()
     assert result == {"action": "restart_api", "changed": True}
-    assert count_keys(redis) == 1
-    assert 0 < redis.ttl(RESTART) <= 30
+    assert 0 < left[0] <= 30
+
+
+def test_a_restart_that_nobody_took_is_withdrawn_and_refused(redis: Redis) -> None:
+    app = create_app(redis, TOKEN, wait=lambda _: None)
+    client = TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"})
+    response = client.post("/actions/restart_api")
+    assert response.status_code == 409
+    assert count_keys(redis) == 0  # so that it cannot happen later, when nobody expects it
 
 
 def test_rolling_back_removes_the_deployed_settings_and_nothing_else(
