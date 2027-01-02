@@ -1,8 +1,8 @@
 # Progress
 
 **Last updated:** 2 January 2027
-**Current phase:** version 1 is built, measured and documented, except one repair that is left for the developer (`quarantine_message`). The newest work is not merged yet. Sentinel named the right cause in 16 of 20 held-out cases, so it can still be wrong.
-**Branches:** each is built on the one before it: `evaluation`, `incident-report`, `retrieval`, `model-limits`, `api-faults`, `web`, `security-review`, `results`. All are on GitHub. Most of `evaluation` was merged on 31 December 2026 (pull request 10), and nothing after it.
+**Current phase:** version 1 is built, measured and documented, except one repair that is left for the developer (`quarantine_message`). All of it is merged. Sentinel named the right cause in 16 of 20 held-out cases, so it can still be wrong.
+**Branches:** everything is in `main` since 2 January 2027 ([pull request 11](https://github.com/MZ2839/sentinel-ai/pull/11)). Start new work from there.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -46,7 +46,7 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 3c. Evidence stored with each investigation | Merged. Tested in real containers with a healthy system and with all three faults live. See [the guide](docs/learning/phase-3-investigations.md). |
 | 4. AI diagnosis with checked citations | Merged, and improved on `evaluation`. Right in 16 of 20 held-out cases. See [the guide](docs/learning/phase-3-diagnosis.md) and [the results](docs/learning/phase-8-evaluation.md#what-the-held-out-cases-showed). |
 | 5. Approval, action and measured verification | Merged. Tested live. See [the guide](docs/learning/phase-3-repairs.md). |
-| 6. Written incident report | Implemented, tested with a database and in a browser, and read at the end of eleven live incidents with the real model. Not merged. See [the guide](docs/learning/phase-3-report.md). |
+| 6. Written incident report | Implemented, tested with a database and in a browser, and read at the end of eleven live incidents with the real model. Merged. See [the guide](docs/learning/phase-3-report.md). |
 
 ## Phase 4 acceptance criteria, search
 
@@ -112,14 +112,13 @@ The answers were written by Claude at the developer's request, before any scorin
 
 ## Where work stopped
 
-The last branch is `results`, in the worktree `sentinel-ai-report`.
+Nothing is unfinished. The worktree `sentinel-ai-report` holds the newest version. The folder `sentinel-ai` is still on the old `evaluation` branch.
 
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
 2. **Developer:** decide whether rules should answer first, with the model for what they do not know. By the rule written beforehand it is worth building: 19 of 20 held-out cases against 16. It changes what the project is, because known faults would then be found without AI. It also needs new cases, because these have been used.
 3. **Developer:** read the eight answers that [evals/README.md](evals/README.md) calls open to argument. It is too late to change a label, because the scores are known. It is not too late to disagree in writing.
-4. Merge `results`, which contains all the others and has no conflict with `main`. `api-faults`, `web` and `security-review` cannot be merged alone: 22 of their tests need recordings that were added in `results`. GitHub checks a branch only once it has a pull request, so its checks have not seen anything after `evaluation`, including the new security checks.
 
 ## Decisions
 
