@@ -1,5 +1,7 @@
 # Laid over compose.demo.yaml by sessions.py, so that several copies of the simulated company can
 # run side by side. Each copy has its own networks and volumes, and free ports chosen by Docker.
+# Left to itself, Docker gives every network thousands of addresses and has room for about ten
+# copies. SESSION_NUMBER, from 1 to 254, gives each copy a small range of its own instead.
 services:
   parcels-api:
     ports: !reset []
@@ -9,7 +11,11 @@ services:
     ports: !override ["127.0.0.1::3100"]
 
 networks:
+  company:
+    ipam: { config: [{ subnet: "10.231.${SESSION_NUMBER:?}.0/27" }] }
   telemetry:
     name: ${COMPOSE_PROJECT_NAME}-telemetry
+    ipam: { config: [{ subnet: "10.231.${SESSION_NUMBER}.32/27" }] }
   control:
     name: ${COMPOSE_PROJECT_NAME}-control
+    ipam: { config: [{ subnet: "10.231.${SESSION_NUMBER}.64/27" }] }

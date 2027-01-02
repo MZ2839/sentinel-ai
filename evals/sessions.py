@@ -14,6 +14,7 @@ anything. A held-out case may only be scored once.
 """
 
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -67,8 +68,10 @@ def load_sessions() -> list[Session]:
 class Company:
     """One copy of the simulated company."""
 
-    def __init__(self, project: str) -> None:
+    def __init__(self, project: str, number: int) -> None:
+        """The number picks the addresses of its networks. See compose.sessions.yaml."""
         self.project = project
+        self._number = str(number)
 
     def start(self) -> None:
         """Start from nothing. Whatever an earlier run left under the same name is removed."""
@@ -88,16 +91,7 @@ class Company:
 
     def compose(self, *arguments: str) -> str:
         files = ["-f", "compose.demo.yaml", "-f", "evals/compose.sessions.yaml"]
-        result = subprocess.run(  # noqa: S603, because every argument is written in this file
-            ["docker", "compose", "-p", self.project, *files, *arguments],  # noqa: S607
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
-        if result.returncode:
-            raise RuntimeError(f"{' '.join(arguments[:4])} failed: {result.stderr[-500:]}")
-        return result.stdout.strip()
+        return _docker("compose", "-p", self.project, *files, *arguments, number=self._number)
 
     def fault(self, *arguments: str) -> str:
         return self.compose("exec", "-T", "fault-injector", "fault", *arguments)
@@ -122,6 +116,31 @@ class Company:
         return condition.get("above", float("-inf")) < value < condition.get("below", float("inf"))
 
 
+def _docker(*arguments: str, number: str = "") -> str:
+    result = subprocess.run(  # noqa: S603, because every argument is written in this file
+        ["docker", *arguments],  # noqa: S607
+        cwd=ROOT,
+        env=os.environ | {"SESSION_NUMBER": number},
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    if result.returncode:
+        raise RuntimeError(
+            f"docker {' '.join(arguments[:12])} failed: {(result.stderr or result.stdout)[-500:]}"
+        )
+    return result.stdout.strip()
+
+
+def unused_numbers(count: int) -> list[int]:
+    """Numbers whose addresses no network has, including those of copies that were left behind."""
+    networks = _docker("network", "ls", "--quiet").split()
+    taken = _docker(
+        "network", "inspect", "--format", "{{range .IPAM.Config}}{{.Subnet}}{{end}}", *networks
+    )
+    return [number for number in range(1, 255) if f"10.231.{number}." not in taken][:count]
+
+
 def _conditions(name: str, key: str) -> list[dict[str, Any]]:
     return tomllib.loads((ROOT / f"scenarios/{name}.toml").read_text())[key]
 
@@ -134,12 +153,18 @@ def play(session: Session, company: Company, folder: Path, speed: int) -> None:
     say(f"started, {session.minutes / speed:.0f} minutes to go")
     baseline = _conditions("baseline", "conditions")
     active: str | None = None
+    repaired = False
     for step, value in session.steps:
         if step == "wait":
             time.sleep(int(value) * 60 / speed)
         elif step == "start":
             if speed == 1:
                 _wait_until_healthy(company, baseline)
+            if repaired:
+                # The injector does not hear of repairs, and runs only one fault at a time. This is
+                # done now and not after the repair, because it deletes the emails still waiting.
+                company.fault("reset")
+                repaired = False
             company.fault("start", value)
             active = value
             say(f"{value} started")
@@ -153,10 +178,10 @@ def play(session: Session, company: Company, folder: Path, speed: int) -> None:
             say(f"{value} recorded, not as expected: {company.failing(expected) or 'nothing'}")
         elif step == "repair":
             say(f"repaired: {company.repair(Action(value or Action.RESUME_WORKER))}")
-            active = None
+            active, repaired = None, True
         elif step == "reset":
             company.fault("reset")
-            active = None
+            active, repaired = None, False
             say("reset")
         else:
             raise ValueError(f"There is no step called {step}.")
@@ -177,8 +202,10 @@ def play_all(sessions: list[Session], folder: Path, speed: int, copies: str) -> 
     """Return what went wrong. One session that fails does not stop the others."""
     with ThreadPoolExecutor(len(sessions)) as pool:
         running = {
-            session.id: pool.submit(play, session, Company(f"{copies}-{session.id}"), folder, speed)
-            for session in sessions
+            session.id: pool.submit(
+                play, session, Company(f"{copies}-{session.id}", number), folder, speed
+            )
+            for session, number in zip(sessions, unused_numbers(len(sessions)), strict=True)
         }
     return [f"{name}: {error}" for name, run in running.items() if (error := run.exception())]
 
