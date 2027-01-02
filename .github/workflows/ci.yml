@@ -95,4 +95,8 @@ jobs:
       - run: docker build ./backend
       - run: docker build ./demo
       - run: docker build ./frontend
-      - run: docker compose --env-file .env.example -f compose.demo.yaml config --quiet
+      # The README's own command for the passwords, so that it cannot stop working unnoticed.
+      - run: |
+          eval "$(grep '^test -e .env ||' README.md)"
+          docker compose config --quiet
+          docker compose -f compose.demo.yaml config --quiet

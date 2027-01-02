@@ -169,9 +169,12 @@ The Python projects are also checked by Ruff and by Pyright in strict mode, and 
 You need Docker. From this folder:
 
 ```bash
-cp .env.example .env        # then change the passwords inside
+# Copy the settings, and fill in each empty password and token with random characters.
+test -e .env || awk '/(PASSWORD|TOKEN)=$/ { c = "openssl rand -hex 32"; c | getline v; close(c); $0 = $0 v } 1' .env.example > .env
 docker compose up --build --detach --wait
 ```
+
+An `.env` that exists is left alone. Keep it, because the databases keep the passwords that they were first started with.
 
 There is no public sign-up, so create an account. This asks for a password of at least 12 characters. The roles are `viewer`, `operator` and `approver`.
 
