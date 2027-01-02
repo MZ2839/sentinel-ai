@@ -6,7 +6,7 @@ from typing import cast
 
 import pytest
 from fastapi.testclient import TestClient
-from httpx2 import Client, MockTransport, Request, Response
+from httpx2 import Client, MockTransport, ReadError, Request, Response
 from redis import Redis
 
 from kookaburra.faults import FaultActiveError, FaultInjector, UnknownFaultError, create_app
@@ -15,13 +15,20 @@ from kookaburra.settings import RESTART, SETTINGS, ApiSettings
 
 
 class FakeApi:
-    """Has five connections, and loses one for each list, as the real one does."""
+    """Has five database connections, and loses one for each list, as the real one does.
+
+    It also hangs up after an unexpected error, so the next request on that connection fails.
+    """
 
     def __init__(self) -> None:
         self.booked = Event()  # set when surge traffic arrives
         self.lost = 0
+        self.hung_up = False
 
     def __call__(self, request: Request) -> Response:
+        if self.hung_up:
+            self.hung_up = False
+            raise ReadError("Connection reset by peer")
         if request.method == "POST":
             self.booked.set()
             return Response(503)
@@ -29,6 +36,7 @@ class FakeApi:
             return Response(503)
         if request.url.path.startswith("/manifests/"):
             self.lost += 1
+            self.hung_up = request.headers["Connection"] != "close"
             return Response(500)
         return Response(404)
 

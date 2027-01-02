@@ -149,9 +149,11 @@ class FaultInjector:
         self._redis.lpush(QUEUE, new_message(str(uuid4()), recipient_phone="+61 2 5550 0199"))
 
     def _use_up_connections(self) -> None:
-        # Each request keeps one connection. The first that finds none left is answered with 503.
+        # Each request keeps one database connection. The first that finds none left gets a 503.
+        # The web server hangs up after an unexpected error, so no HTTP connection is used twice.
+        path = f"/manifests/{quote(SUBURB_WITHOUT_PARCELS)}"
         for _ in range(20):
-            answer = self._client.get(f"/manifests/{quote(SUBURB_WITHOUT_PARCELS)}")
+            answer = self._client.get(path, headers={"Connection": "close"})
             if answer.status_code == 503:
                 return
         raise RuntimeError("The API still has a free connection.")
