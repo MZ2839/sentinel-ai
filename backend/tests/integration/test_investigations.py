@@ -142,6 +142,7 @@ def test_an_investigation_from_start_to_diagnosis(
             "explanation": "It was paused.",
             "supports": [QUEUE, PAUSED],
             "contradicts": ["E1"],
+            "meaning": "The notification worker was told to leave the queue alone.",
         }
     ]
     [call] = result["model_calls"]

@@ -1,6 +1,6 @@
 """Saves the current evidence for tests to replay.
 
-Start a fault, wait about two minutes, then run this from `backend/`:
+Start a fault, wait two or three minutes, then run this from `backend/`:
 uv run python tests/recordings/record.py kp-q1
 """
 

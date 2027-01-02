@@ -8,6 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
+from sentinel.evidence.collect import collect_all
+from sentinel.evidence.items import Window, label
 from sentinel.evidence.recording import RecordedSource, Recording
 from sentinel.investigations.run import run_next
 from sentinel.llm.scripted import ScriptedModel
@@ -22,6 +24,10 @@ RECORDING = Recording.model_validate_json(
     (Path(__file__).parents[1] / "recordings" / "kp-q1.json").read_text()
 )
 URL = "/api/v1/incidents"
+
+
+_ITEMS = collect_all(RecordedSource(RECORDING), Window.ending(RECORDING.ended_at))
+UNUSUAL = [label(number) for number, item in enumerate(_ITEMS, start=1) if item.unusual]
 
 
 class Operations:
@@ -45,9 +51,9 @@ def test_the_report_follows_an_incident_to_its_end(
 
     client.post(f"{URL}/{incident_id}/investigations")
     cause = {
-        "explanation": "E1 shows it.",
+        "explanation": "The evidence shows it.",
         "cause": "worker_paused",
-        "supports": [f"E{number}" for number in range(1, 11)],
+        "supports": UNUSUAL,
         "contradicts": [],
     }
     model = ScriptedModel(json.dumps({"causes": [cause]}))

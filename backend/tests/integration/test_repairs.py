@@ -127,8 +127,18 @@ def test_an_approved_repair_is_carried_out_once_and_resolved_by_measurements(
     assert measure_repairs(session_factory, FakeMetrics(), lambda: at + FIRST_CHECK)
     assert status(approver, approved) == "resolved"
     assert read(approver, approved)["execution"]["verifications"] == [
-        {"check_key": "emails_are_sent", "observed": [9, 9, 9, 9], "passed": True},
-        {"check_key": "queue_drains", "observed": [200, 150, 100, 50], "passed": True},
+        {
+            "check_key": "emails_are_sent",
+            "observed": [9, 9, 9, 9],
+            "passed": True,
+            "title": "Emails are being sent",
+        },
+        {
+            "check_key": "queue_drains",
+            "observed": [200, 150, 100, 50],
+            "passed": True,
+            "title": "The queue is short or shrinking",
+        },
     ]
     assert not measure_repairs(session_factory, FakeMetrics(), lambda: at + FIRST_CHECK)
 
