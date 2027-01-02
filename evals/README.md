@@ -2,7 +2,7 @@
 
 Forty incidents with known answers. They are used to measure how often Sentinel AI names the right cause, and to compare it with simpler methods.
 
-**State:** all forty cases have evidence. [The first run](results/2026-12-29T093448Z-development.md) scored the first ten development cases: 10 of 10 for simple rules and 5 of 10 for the full version. After [two rounds of changes](../docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) the full version got [7 of 10](results/2026-12-30T070204Z-development.md). The ten newer development cases and the held-out cases have not been scored yet. All data comes from a simulated company.
+**State:** all forty cases have evidence. [The first run](results/2026-12-29T093448Z-development.md) scored the first ten development cases: 10 of 10 for simple rules and 5 of 10 for the full version. After [two rounds of changes](../docs/learning/phase-8-evaluation.md#what-changing-the-evidence-did) the full version got [7 of 10](results/2026-12-30T070204Z-development.md). With ten newer cases, [all twenty development cases](results/2027-01-02T050520Z-development.md) gave 16 for the rules and 14 for the full version, which found every fault that has no rule. The held-out cases have not been scored yet. [What is expected of them](../docs/learning/phase-8-evaluation.md#the-held-out-cases-before-they-were-scored) was written first. All data comes from a simulated company.
 
 | File | Contents |
 |---|---|
@@ -77,6 +77,9 @@ Most are quick. These are open to argument:
 | `rules` | Yes | No | No |
 | `no-runbooks` | Yes | No | Yes |
 | `full` | Yes | Yes | Yes |
+| `rules-first` | Yes | Yes | Only if no rule fits |
+
+`rules-first` is worked out from the answers of `rules` and `full`. Sentinel does not work that way.
 
 The rules were written by someone who knew the three email faults, and they can never find anything else. No rules were added for the three API faults, on purpose. The rules are therefore a hard baseline on the email cases, and the API cases show whether the model finds what nobody wrote a rule for. Writing three more rules would be easy, and then the next new fault would be missed in the same way. The model chooses from 21 causes, or says that it does not know.
 

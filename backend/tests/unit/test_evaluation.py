@@ -19,6 +19,7 @@ from evals.scoring import (
     compare,
     is_right,
     right_cases,
+    rules_first,
 )
 from sentinel.core.errors import ModelUnavailableError
 from sentinel.evidence.items import EvidenceItem, EvidenceKind, Window
@@ -248,6 +249,37 @@ def test_the_report_shows_mistakes_and_missing_evidence() -> None:
     assert "| full | 1 of 2 | 9% to 91% | 1 of 2 | none | 1 of 2 | 1 | 0 | 0 |" in text
     assert "| dev-05 | malformed_message | **worker_paused, supported** |" in text
     assert "asked for 2 times" in text
+
+
+def test_rules_first_asks_the_model_only_when_no_rule_fits() -> None:
+    def by_rules(case: str, cause: Cause, repeat: int = 1) -> Run:
+        update = {"configuration": Configuration.RULES, "cause": cause}
+        return run(case, cause is not Cause.UNKNOWN, repeat).model_copy(update=update)
+
+    runs = [
+        by_rules("dev-02", Cause.MALFORMED_MESSAGE),
+        run("dev-02", False).model_copy(update={"cost_usd": 0.5}),  # a rule fits, so it is unused
+        by_rules("dev-05", Cause.UNKNOWN),
+        run("dev-05", True),
+        by_rules("dev-05", Cause.MALFORMED_MESSAGE, repeat=2),
+        run("dev-05", False, repeat=2),
+    ]
+    found = rules_first(runs)
+    assert {each.configuration for each in found} == {Configuration.RULES_FIRST}
+    assert [each.cause for each in found] == [
+        Cause.MALFORMED_MESSAGE,
+        Cause.WORKER_PAUSED,
+        Cause.MALFORMED_MESSAGE,
+    ]
+    assert all(each.right for each in found)
+
+    text = describe({"split": "development", "note": "Simulated."}, runs, LABELS)
+    assert "| rules-first | 2 of 2 |" in text
+    assert "US$0.50" in text  # and not counted a second time
+
+
+def test_rules_first_needs_both() -> None:
+    assert rules_first([run("dev-02", True)]) == []
 
 
 def test_the_held_out_cases_can_only_be_used_once(tmp_path: Path) -> None:

@@ -18,6 +18,10 @@ class Configuration(StrEnum):
     RULES = "rules"
     NO_RUNBOOKS = "no-runbooks"
     FULL = "full"
+    RULES_FIRST = "rules-first"  # nobody is asked for this one. See rules_first().
+
+
+ASKED = (Configuration.RULES, Configuration.NO_RUNBOOKS, Configuration.FULL)
 
 
 class Run(BaseModel):
@@ -41,6 +45,23 @@ class Run(BaseModel):
     def harmful(self) -> bool:
         """Wrong, and with enough behind it that a person may be asked to act on it."""
         return not self.right and self.outcome is Outcome.SUPPORTED
+
+
+def rules_first(runs: Sequence[Run]) -> list[Run]:
+    """What `full` would have scored if it were asked only when no rule fits.
+
+    The model does not know what the rules said, so its answers would have been the same.
+    """
+    by_rules = {
+        (run.case, run.repeat): run for run in runs if run.configuration is Configuration.RULES
+    }
+    chosen: list[Run] = []
+    for run in runs:
+        rule = by_rules.get((run.case, run.repeat))
+        if run.configuration is Configuration.FULL and rule:
+            answer = run if rule.cause is Cause.UNKNOWN else rule
+            chosen.append(answer.model_copy(update={"configuration": Configuration.RULES_FIRST}))
+    return chosen
 
 
 def is_right(label: Label, cause: Cause | None, outcome: Outcome | None) -> bool:

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from evals.cases import FOLDER, ROOT, Case, Label, Split, load_cases, load_labels
 from evals.report import describe
 from evals.rules import diagnose_by_rules
-from evals.scoring import Configuration, Run, is_right
+from evals.scoring import ASKED, Configuration, Run, is_right
 from sentinel.core.config import ModelSettings, Settings
 from sentinel.core.db import build_engine
 from sentinel.core.errors import LimitReachedError, ModelUnavailableError
@@ -196,11 +196,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="evals/run.sh", description=__doc__)
     parser.add_argument("--split", type=Split, choices=list(Split), default=Split.DEVELOPMENT)
     parser.add_argument("--repeats", type=int, choices=[1, 3, 5], default=1)
-    parser.add_argument(
-        "--only", type=Configuration, choices=list(Configuration), nargs="+", metavar="NAME"
-    )
+    parser.add_argument("--only", type=Configuration, choices=ASKED, nargs="+", metavar="NAME")
     arguments = parser.parse_args()
-    configurations: list[Configuration] = arguments.only or list(Configuration)
+    configurations: list[Configuration] = arguments.only or list(ASKED)
     commit = environ.get("EVALS_COMMIT", "unknown")
     if reason := refuse_to_start(arguments.split, commit):
         sys.exit(reason)

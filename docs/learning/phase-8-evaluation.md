@@ -112,6 +112,43 @@ A second or third suggestion that repeats a cause, or has no evidence, is now dr
 
 **The prediction, written before the run:** 16 of 20 for the rules, because nobody wrote a rule for the four cases with an API fault. 12 of 20 for the model, both with and without runbooks: the 7 it already had, and 5 of the new ten.
 
+[The result](../../evals/results/2027-01-02T050520Z-development.md), on 2 January 2027:
+
+| Set-up | Right | 95% interval | Email faults | API faults, which no rule covers | Nothing wrong | Wrong but `supported` |
+|---|---|---|---|---|---|---|
+| `rules` | 16 of 20 | 58% to 92% | 10 of 10 | **0 of 4** | 6 of 6 | 0 |
+| `no-runbooks` | 16 of 20 | 58% to 92% | 7 of 10 | **4 of 4** | 5 of 6 | 4 |
+| `full`, as Sentinel works today | 14 of 20 | 48% to 85% | 5 of 10 | **4 of 4** | 5 of 6 | 6 |
+| `rules-first`, worked out afterwards | 19 of 20 | 76% to 99% | 10 of 10 | 4 of 4 | 5 of 6 | 1 |
+
+- **For the first time the model is right where the rules are wrong.** It found all four API faults. Nobody wrote a rule for them, and the model had never been tried on them.
+- **It still takes a symptom for the cause.** In all three cases with a bad message it explains that the message has no `recipient_email`, and then chooses `worker_stopped` or `bad_release`. The right cause is second each time.
+- **It still blames what is over.** In both surges that it missed, a pause had ended earlier.
+- **Runbooks have not earned their place.** Without them two more cases are right, with 700 fewer tokens for each question. Two cases prove nothing (p = 0.50), but this is now the second set of cases in which they made no clear difference.
+
+`rules-first` was not run. It uses the rule's answer if a rule fits and the model's answer if none does, and both were already there. It looks very good, and that is a reason for care: the rules were written by someone who knew these email faults.
+
+The instructions were not changed after this. They already ask for "the root cause and not a symptom", and another wording would be chosen because of three cases. **This version is the final one.**
+
+## The held-out cases, before they were scored
+
+Written on 2 January 2027 and committed before the run. Three repeats, all set-ups, once.
+
+| | Predicted right, of 20 |
+|---|---|
+| `rules` | 11. They should miss the seven API faults, the deleted emails, and `held-04`, where the pause began before the newest ten minutes. |
+| `no-runbooks` | 12 |
+| `full` | 11 |
+| `rules-first` | 16 |
+
+What will follow from the result, decided now:
+
+1. **Rules first** is worth building if it has at least three more right than `full`, and no more answers that are wrong but `supported`.
+2. **Runbooks** leave the model's question if `no-runbooks` has at least three more right than `full`. People would still see them.
+3. Nothing is changed and scored again on these twenty cases.
+
+Three of twenty is the same share, about one in seven, that was asked of the other ways to search.
+
 ## How it can fail
 
 | Situation | What happens |
