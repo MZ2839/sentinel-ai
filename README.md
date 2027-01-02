@@ -14,13 +14,13 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 |---|---|
 | Incident API with enforced state transitions and an append-only timeline | Working |
 | Login with three roles, and an append-only audit log | Working |
-| Simulated company with metrics, logs and three reversible faults | Working |
-| Operations service that can carry out one repair and nothing else | Working |
+| Simulated company with metrics, logs and six reversible faults in two families | Working |
+| Operations service that can carry out three repairs and nothing else | Working |
 | Evidence from metrics and logs, compared with what was usual | Working |
 | Runbook search, using the report and whatever the metrics and logs show to be unusual | Working |
 | Investigations that run in the background and keep numbered evidence that cannot be changed | Working |
 | AI diagnosis by a local model, with citations that are checked and weak answers given to a person | Working. **Not yet reliable**: see [the results](#results-so-far). |
-| Repairs that need a person's approval and are judged by measurements | Working for one repair, resuming a paused worker |
+| Repairs that need a person's approval and are judged by measurements | Working for three: resume the worker, restart the bookings API, roll back its settings. Only the first has been tried together with the AI model. |
 | Limits on time, questions, tokens and cost, checked before each question | Working |
 | A cloud model instead of the local one | Off by default. Built and tested without a real key, so never used. |
 | A written report of each incident, made from stored records and without AI | Working |
@@ -36,9 +36,12 @@ flowchart LR
 
     subgraph company[Simulated company]
         customers[Customers] --> parcels[Bookings API]
+        parcels --> supplier[Address service of another company]
         parcels --> queue[(Redis queue)]
         queue --> worker[Notification worker]
-        injector[Fault injector] --> queue
+        injector[Fault injector] -.-> queue
+        injector -.-> parcels
+        injector -.-> supplier
     end
 
     subgraph telemetry[Telemetry]
@@ -56,18 +59,29 @@ flowchart LR
     investigator -->|diagnosis with citations| db
     investigator --> model[Local AI model]
     investigator -->|approved repairs only| ops[Repair service]
-    ops --> queue
+    ops -->|resume| worker
+    ops -->|restart, roll back| parcels
 ```
 
 ### One symptom, three causes
 
-In each fault customers see late emails and the queue grows. The investigator has to gather evidence to tell them apart, because the symptom alone is not enough.
+The investigator has to gather evidence to tell the faults of a family apart, because the symptom alone is not enough.
+
+**Booking emails are late, and the queue grows**
 
 | True cause | Worker up? | Emails sent? | Bookings |
 |---|---|---|---|
 | Worker paused | Yes | None | Normal |
 | Malformed message crashes the worker repeatedly | Mostly down | None | Normal |
 | Traffic surge | Yes | Full speed | About 10 times normal |
+
+**Bookings are slow or fail**
+
+| True cause | Database connections | Wait for the address service | Settings |
+|---|---|---|---|
+| Connections are never given back | All in use | Normal | Unchanged |
+| The address service is slow | Normal | 3 seconds, the limit | Unchanged |
+| A wrong time limit was deployed | Normal | 3 thousandths of a second | Just changed |
 
 ## Engineering decisions worth a look
 
@@ -83,7 +97,7 @@ In each fault customers see late emails and the queue grows. The investigator ha
 | Evidence tests replay real recordings of each fault, with the expected findings written first | [test_evidence_recordings.py](backend/tests/unit/test_evidence_recordings.py) |
 | Runbooks are versioned, and changed text under an old version is refused, so a citation always points to what it quoted | [service.py](backend/src/sentinel/knowledge/service.py) |
 | The job queue is a PostgreSQL table, so an incident and its investigation are saved together or not at all | [service.py](backend/src/sentinel/investigations/service.py) |
-| The repair service's database user can only delete one flag, so a bug in it cannot cause a fault | [ops_control.py](demo/src/kookaburra/ops_control.py) |
+| The repair service's Redis user can undo two things and ask for one restart, so a bug in it cannot start any other fault | [ops_control.py](demo/src/kookaburra/ops_control.py) |
 | The model picks a cause from a list and cites evidence. Ordinary code checks the citations and decides whether they are enough. | [diagnosis.py](backend/src/sentinel/investigations/diagnosis.py) |
 | An approval covers one exact request by its hash, and everything is checked again just before the repair | [remediation/service.py](backend/src/sentinel/remediation/service.py) |
 | Only measurements can show that a repair worked, never the model or the repair's own reply | [checks.py](backend/src/sentinel/remediation/checks.py) |
@@ -137,8 +151,8 @@ The guides to [the diagnosis](docs/learning/phase-3-diagnosis.md) and [the repai
 | Suite | Tests | Runs in CI |
 |---|---|---|
 | Platform, unit and PostgreSQL integration | 592 | Yes |
-| Simulated company, unit | 37 | Yes |
-| Live faults and the first repair, in the running stack | 7 | No, they take about 4 minutes and run locally |
+| Simulated company, unit | 65 | Yes |
+| Live faults and their repairs, in the running stack | 12 | No, they take about 9 minutes and run locally |
 
 Both projects are also checked by Ruff and by Pyright in strict mode.
 
@@ -248,4 +262,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-3-repairs.md](docs/learning/phase-3-repairs.md): guided tour of approval, repair and measurement
 - [docs/learning/phase-3-report.md](docs/learning/phase-3-report.md): guided tour of the written incident report
 - [docs/learning/phase-7-limits.md](docs/learning/phase-7-limits.md): guided tour of the limits and of the cloud provider that stays off
+- [docs/learning/phase-7-api-faults.md](docs/learning/phase-7-api-faults.md): guided tour of the faults that make bookings fail, and of two more repairs
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief

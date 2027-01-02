@@ -42,6 +42,7 @@ flowchart LR
         traffic[traffic] --> papi
         papi --> pdb[(parcels-db)]
         papi --> redis[(Redis)]
+        papi --> lookup[address-lookup, another company]
         redis --> notifier[notifier-worker]
         control[ops-control]
         faults[fault-injector]
@@ -59,6 +60,7 @@ flowchart LR
     worker -->|read only| prom
     worker -->|read only| loki
     worker -->|approved actions only| control
+    control --> redis
     api -.->|simulation lab, Phase 6| faults
 ```
 
@@ -70,7 +72,9 @@ The demo company is a fictional parcel service, "Kookaburra Parcels". Customers 
 
 **Keeping the answer hidden.** Sentinel's worker joins `kookaburra-telemetry`, which holds Prometheus and Loki. It also joins `kookaburra-control`, which holds only `ops-control`. It joins no others, and the API joins neither. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`. The simulation lab in Phase 6 will need a new, authenticated route to it.
 
-**Carrying out repairs.** `ops-control` has one route for each action, and so far only `resume_worker`. It needs a secret token, and its Redis user can only delete the pause flag. A fault in its code therefore cannot pause the worker, read a message or empty the queue. It reports what it did and never that a problem is solved. Only Sentinel's worker has the token. The API has neither the token nor a route to the service.
+**Another company's service.** `address-lookup` stands for a supplier. Bookings depend on it, and nothing about it is collected, because nobody can read a supplier's logs. The investigator sees only how long the bookings API waited for it.
+
+**Carrying out repairs.** `ops-control` has one route for each of its three actions. It needs a secret token. Its Redis user can delete the pause flag and the deployed settings, and leave a request for a restart. A fault in its code therefore cannot pause the worker, deploy a setting, read a message or empty the queue. It reports what it did and never that a problem is solved. Only Sentinel's worker has the token. The API has neither the token nor a route to the service.
 
 **Collecting logs.** Services write JSON logs to a shared volume, which Alloy mounts read-only. Reading container output directly would need the Docker socket.
 
@@ -185,7 +189,7 @@ An action moves through four separate records: **recommended, approved, executed
 2. The backend stores the request with an expiry time, 15 minutes later. A SHA-256 hash of the request, incident, action, target, parameters and expiry is calculated each time it is read.
 3. The approver sees exactly those values and sends the hash back. The approval records it.
 4. Before executing, the worker recalculates the hash and checks the approval, expiry, the approver's role, the catalogue and the incident's status. A request can have only one execution.
-5. Verification reads Prometheus directly. It does not trust the action's own success message. It starts 30 seconds after the repair, needs four good readings in a row, and gives up after four minutes.
+5. Verification reads Prometheus directly. It does not trust the action's own success message. It needs four good readings in a row, and gives up after four minutes. It ignores the first 30 seconds after resuming the worker and the first 75 after a change to the API, because the rates that it reads look back that far.
 6. A repair that changed nothing is not verified, because it cannot be the reason for an improvement. The incident is escalated.
 
 An execution ends as `done`, `failed` (certainly not carried out), `unknown` (nobody can tell) or `refused` (the approval no longer held). Only `done` is verified, and none is repeated automatically. One person may start an investigation and also approve its repair. A rule that requires two people is left as an exercise.
@@ -193,11 +197,9 @@ An execution ends as `done`, `failed` (certainly not carried out), `unknown` (no
 | Permitted action | Verified by |
 |---|---|
 | `resume_worker` | Queue length falling or short in four readings in a row, and emails sent in each |
-| `restart_service` | Healthy status and no further restarts |
-| `quarantine_message` | Worker stays up and the queue drains |
-| `restore_config` | Error rate back under its threshold |
-| `clear_test_cache` | Cache reachable and hit rate recovering |
-| `run_health_check` | Read-only, so nothing to verify |
+| `restart_api` | Parcels are booked, almost no request fails and answers take less than a second, in four readings in a row |
+| `roll_back_configuration` | The same three |
+| `quarantine_message` | **Not built.** Worker stays up and the queue drains |
 
 ## 7. Technology stack
 
