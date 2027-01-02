@@ -284,4 +284,5 @@ uv run pytest tests/live     # needs the simulated company running
 - [docs/learning/phase-6-web.md](docs/learning/phase-6-web.md): guided tour of the web page
 - [docs/learning/phase-7-limits.md](docs/learning/phase-7-limits.md): guided tour of the limits and of the cloud provider that stays off
 - [docs/learning/phase-7-api-faults.md](docs/learning/phase-7-api-faults.md): guided tour of the faults that make bookings fail, and of two more repairs
+- [docs/learning/phase-9-security.md](docs/learning/phase-9-security.md): guided tour of the security review, and of what it found
 - [docs/BRIEF.md](docs/BRIEF.md): the original brief

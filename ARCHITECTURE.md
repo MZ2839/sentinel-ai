@@ -74,7 +74,7 @@ The demo company is a fictional parcel service, "Kookaburra Parcels". Customers 
 
 **Another company's service.** `address-lookup` stands for a supplier. Bookings depend on it, and nothing about it is collected, because nobody can read a supplier's logs. The investigator sees only how long the bookings API waited for it.
 
-**Carrying out repairs.** `ops-control` has one route for each of its three actions. It needs a secret token. Its Redis user can delete the pause flag and the deployed settings, and leave a request for a restart. A fault in its code therefore cannot pause the worker, deploy a setting, read a message or empty the queue. It reports what it did and never that a problem is solved. Only Sentinel's worker has the token. The API has neither the token nor a route to the service.
+**Carrying out repairs.** `ops-control` has one route for each of its three actions. It needs a secret token. Its Redis user can delete the pause flag and the deployed settings, and leave or withdraw a request for a restart. A fault in its code therefore cannot pause the worker, deploy a setting, read a message or empty the queue. It reports what it did and never that a problem is solved. Only Sentinel's worker has the token. The API has neither the token nor a route to the service, so it cannot call it. It does write the approvals that the worker acts on, so somebody who had taken over the API could approve a repair from the list. They could not do anything that is not on it.
 
 **Collecting logs.** Services write JSON logs to a shared volume, which Alloy mounts read-only. Reading container output directly would need the Docker socket.
 
@@ -190,7 +190,8 @@ An action moves through four separate records: **recommended, approved, executed
 3. The approver sees exactly those values and sends the hash back. The approval records it.
 4. Before executing, the worker recalculates the hash and checks the approval, expiry, the approver's role, the catalogue and the incident's status. A request can have only one execution.
 5. Verification reads Prometheus directly. It does not trust the action's own success message. It needs four good readings in a row, and gives up after four minutes. It ignores the first 30 seconds after resuming the worker and the first 75 after a change to the API, because the rates that it reads look back that far.
-6. A repair that changed nothing is not verified, because it cannot be the reason for an improvement. The incident is escalated.
+6. A repair that changed nothing is not verified, because it cannot be the reason for an improvement. The incident is escalated. A restart counts only once the API has taken the request.
+7. `roll_back_configuration` has no parameters. It removes whatever settings are deployed at that moment, also if they were deployed after the approval. The approver is told that every deployed setting is undone.
 
 An execution ends as `done`, `failed` (certainly not carried out), `unknown` (nobody can tell) or `refused` (the approval no longer held). Only `done` is verified, and none is repeated automatically. One person may start an investigation and also approve its repair. A rule that requires two people is left as an exercise.
 
@@ -496,7 +497,7 @@ erDiagram
 - No transaction stays open during a model or network call. Results are saved after each step.
 - An execution is recorded as started before the action is called. If the process dies midway, the record shows an unknown outcome for a human to check, and the action is not repeated blindly.
 
-**Immutable records.** `incident_events`, `evidence`, `approvals`, `verifications` and `audit_log` are insert-only. A database trigger rejects updates and deletions. `incident_events` tells the story of one incident. `audit_log` covers security-relevant activity across the system, including logins and simulation launches.
+**Immutable records.** `incident_events`, `evidence`, `approvals`, `verifications` and `audit_log` are insert-only for the code: a database trigger rejects updates and deletions. It is a guard against mistakes and not against an intruder. The platform has one database login, which owns the tables, so it could remove the trigger or empty a table with `TRUNCATE`. `incident_events` tells the story of one incident. `audit_log` covers security-relevant activity across the system, including logins, approvals and repairs.
 
 **Retention.** Incidents and audit records are kept. Evidence stores short excerpts, not whole logs. Prometheus and Loki keep about 7 days of raw data. Prompts and responses are not stored by default. Only token counts, timing and structured results are kept.
 
@@ -527,22 +528,34 @@ flowchart LR
 | Threat | Control |
 |---|---|
 | Harmful or wrong queries written by a model | Queries come from a fixed catalogue. Text taken from logs is quoted before it is used in one. |
-| Instructions hidden in logs or documents | Evidence is marked as data. Output must match a schema. Actions come only from the allowlist, and a human approves. |
+| Instructions hidden in logs, reports or documents | Evidence has labels, and text from outside cannot contain a copy of one or start a section of its own. That does not stop a sentence that persuades the model, so its answer must match a schema and cite real evidence, actions come only from the allowlist, and a human approves. |
+| One strange log line stops or fills every investigation | Each value, each line and the number of kinds are limited. A line that cannot be read is kept as text. |
 | Approving one action and running another | Hash of the exact request, rechecked at execution |
 | Replayed or stale approval | Expiry, and one execution per request enforced by the database |
 | Stolen or misused account | Argon2 password hashing, HTTP-only session cookies, three roles: viewer, operator, approver. Sessions are stored in the database, so signing out and role changes apply at once. |
-| Password guessing | Five failures for one email block it for 15 minutes. The same answer is given whether or not the account exists. |
+| Password guessing | Five failures for one email block it for 15 minutes, also when many guesses arrive at once. The same answer is given whether or not the account exists. |
+| A flood of sign-ins | Each check needs 64 MB, so four are done at a time. nginx lets five sign-ins through each second, and a short burst of ten. |
 | Hostile text in a report, a log line or an answer reaches someone's browser | The page shows text as text. HTML, links and pictures are left out of the written report. A Content Security Policy allows only the page's own scripts and no other address. |
 | Another website using a signed-in browser | `SameSite=Strict` cookie, and changes are refused when the browser's `Sec-Fetch-Site` label shows another origin |
-| An endpoint added without protection | A test checks every route in the app |
-| A repair service that is misused or has a bug | Fixed routes and no free-form input, a secret token, no published port, and a Redis user that can only delete the pause flag |
-| Private logs sent to a cloud provider | Off by default, with a second switch. Passwords, keys, email addresses and phone numbers are removed first, but names cannot be found. Every call is recorded with its cost. An Ollama model whose name ends in `cloud` is always refused. |
-| Runaway cost or loops | The limits in section 3, checked before each question. They are for one investigation. There is no limit for a day yet. |
-| Secrets in Git | `.env` ignored, `.env.example` with placeholders, secret scanning in CI |
+| An endpoint added without protection | A test checks every route in the app, and fails if a part of it is not an ordinary route. Only the health checks, signing in and out, and the description of the API are open. |
+| A repair service that is misused or has a bug | Fixed routes and no free-form input, a secret token, no published port, and a Redis user that can only delete the pause flag and the deployed settings, and ask for a restart |
+| Private logs sent to a cloud provider | Off by default, with a second switch. Passwords, keys, email addresses and phone numbers that have a recognisable shape are removed first. Names cannot be found. Every question is recorded with its cost, and one without an answer with the most that it can have cost. An Ollama model whose name ends in `cloud` is always refused, and so is an Ollama address outside this computer and its own network. |
+| Runaway cost or loops | The limits in section 3, checked before each question with a generous estimate of its size. They are for one investigation. There is no limit for a day yet. |
+| Secrets in Git | `.env` is ignored. `.env.example` has empty passwords, and nothing starts without them. CI searches every commit. |
+| Secrets in logs | Settings that are secret hide their value. Errors are logged without the variables of the functions that were running. |
 | Faults reaching the host | No Docker socket, no privileged containers, memory and CPU limits, separate network |
-| Vulnerable dependencies | Lock files and automated checks |
+| A program that has been taken over | The platform's own containers run without any rights, cannot change their files, and have limits for memory, processes and CPU. The databases have limits only in the simulated company. |
+| Vulnerable dependencies | Lock files. CI compares them with lists of known weaknesses for each change and every week. |
 
-**Known limitations.** Checking a password uses about 64 MB, and nothing limits how many are checked at once across different emails. That needs a limit before the API is open to a network. Accounts cannot be disabled yet.
+**Known limitations.** All of these matter more as soon as the platform is open to a network.
+
+- Anyone who knows a person's email can keep them from signing in, with five wrong guesses every 15 minutes. Someone who is signed in already is not affected.
+- Docker gives all visitors the same address, so the limit on sign-ins is one limit for everybody. Port 8000 goes past nginx and has no such limit. It listens on this computer only.
+- Accounts cannot be disabled yet.
+- Every signed-in person can read every incident. That is a decision, because the company is small.
+- The list of events of one incident has no pages, so an operator could make it very long.
+- A local Ollama model can be a copy of a cloud model under another name. Setting `OLLAMA_NO_CLOUD=1` where Ollama runs is the only complete switch.
+- Loki refuses to count more than 500 kinds of line. A service that invents a new event name for each line would stop investigations. Event names are fixed in this code.
 
 The code that calls the model and the code that executes approved actions run in the same worker process. This suits a demonstration. A production system would separate them so that the model-facing process holds no operational credentials.
 

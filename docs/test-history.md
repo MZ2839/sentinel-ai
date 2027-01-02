@@ -5,8 +5,11 @@ What was run, when, and what it found, newest first. Each entry describes the co
 2 January 2027, security:
 
 - **Forty guesses at one password, sent at the same moment: ten were really tried, and the rule allows five.** Each attempt looked at the count before the others had been recorded. After the fix, five were tried.
-- **Forty sign-ins with different emails at the same moment stopped the API**, because each check needs 64 MB and the container may use 512 MB. After the fix there was no restart, and the most memory used was 339 MB.
+- **Forty sign-ins with different emails at the same moment stopped the API**, because each check needs 64 MB and the container had just been limited to 512 MB. After the fix there was no restart, and the most memory used was 339 MB.
 - Both were measured in real containers before and after. The new tests failed before the fix and pass after it.
+- A separate AI agent, which had not written the code, compared the table of threats with it. It found ten more problems. [The guide](learning/phase-9-security.md#what-was-wrong) lists the important ones. Each was checked here before it was changed, most with a test that failed first.
+- The secrets on this computer did not have to be replaced. No log of a running container and no recording contains one.
+- After the changes to the evidence and the question, the questions for all 17 existing recordings are the same, byte for byte.
 - No secret in any of 110 commits, and no known weakness in the locked libraries of the platform, the simulated company and the page. Each check was also shown something bad, and noticed it.
 
 2 January 2027, the web page:

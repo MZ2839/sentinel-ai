@@ -89,7 +89,7 @@ The answers were written by Claude at the developer's request, before any scorin
 
 | Criterion | State |
 |---|---|
-| Threat model reviewed against the code | In progress. Two flaws in signing in were found by measuring and are fixed. The architecture claimed checks in CI that did not exist. They do now. |
+| Threat model reviewed against the code | Reviewed by measuring and by a separate AI agent, and never by a person with security experience. Twelve problems are fixed and tested. Two of the fixes still have to be tried in the running stack: a restart that counts only when it happened, and the limit on sign-ins in the browser tests. What is left is listed in [ARCHITECTURE.md](ARCHITECTURE.md#11-security). See [the guide](docs/learning/phase-9-security.md). |
 | A new developer can start the project from the README alone | Not tried yet with the finished version |
 
 ## Test results
@@ -192,7 +192,9 @@ Changed during Phase 6:
 Changed during Phase 9:
 
 - The platform's containers cannot change their own files and have limits for memory, processes and CPU. The databases are not included, because their images start as root.
-- Sign-in attempts for one email wait for each other, and only four passwords are checked at a time.
+- Sign-in attempts for one email wait for each other, and only four passwords are checked at a time. nginx limits how many arrive.
+- `.env.example` has no passwords any more. A command in the README fills in random ones. An `.env` that exists keeps working.
+- A restart is refused when the API does not take the request, and the request is withdrawn.
 
 ## Not yet verified
 
