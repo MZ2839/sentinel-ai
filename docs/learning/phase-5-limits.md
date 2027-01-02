@@ -1,4 +1,4 @@
-# Phase 7, first part: limits, and a provider that stays off
+# Phase 5, first part: limits, and a provider that stays off
 
 A guided tour of how Sentinel AI stops itself, and of what has to happen before any evidence may leave this computer. Allow about 45 minutes.
 
