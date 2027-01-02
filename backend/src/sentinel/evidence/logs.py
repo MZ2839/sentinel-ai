@@ -21,6 +21,7 @@ MAX_KINDS = 10
 LINES_READ = 20
 EXAMPLES = 2
 MAX_VALUE_LENGTH = 240
+MAX_DETAILS_LENGTH = 600  # one line with a thousand fields must not fill the whole question
 # When three lines were to be expected, seeing none by chance happens about once in twenty times.
 MIN_EXPECTED = 3
 # A line that is expected less than once in the recent period is rare, so seeing it means something.
@@ -121,7 +122,9 @@ def _rate(lines: int, period: Period) -> str:
 def _details(lines: list[LogLine]) -> list[str]:
     """Say what the lines have in common once, then show what differs in the newest few."""
     fields = [
-        {k: _shorten(v) for k, v in line.fields.items() if k not in _NOT_DETAILS} for line in lines
+        # Names are untrusted too. A line break in one could start a false piece of evidence.
+        {_shorten(k): _shorten(v) for k, v in line.fields.items() if k not in _NOT_DETAILS}
+        for line in lines
     ]
     same: dict[str, str] = {}
     if len(fields) > EXAMPLES:
@@ -134,7 +137,8 @@ def _details(lines: list[LogLine]) -> list[str]:
 
 
 def _list(fields: dict[str, str]) -> str:
-    return ", ".join(f"{key}={value}" for key, value in fields.items())
+    text = ", ".join(f"{key}={value}" for key, value in fields.items())
+    return text if len(text) <= MAX_DETAILS_LENGTH else f"{text[:MAX_DETAILS_LENGTH]} [...]"
 
 
 def _shorten(value: Any) -> str:
