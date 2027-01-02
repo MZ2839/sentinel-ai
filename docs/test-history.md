@@ -2,6 +2,22 @@
 
 What was run, when, and what it found, newest first. Each entry describes the code of that day and is not changed later. [PROGRESS.md](../PROGRESS.md) has the current state.
 
+2 January 2027, live repairs with the real model, through the page's own address:
+
+- **A paused worker, five of five**, each on its own copy of the company after 75 quiet minutes, with five different reports. The suggestion came 9 to 15 seconds after the report. An operator's approval was refused each time. Measurements resolved each incident 87 to 94 seconds after the report.
+- **Four more runs, each about ten minutes after the pause.** What to expect was written first: all right.
+
+| Fault | Diagnosis | End |
+|---|---|---|
+| `kp-a1`, twice | Right both times | Restarted and resolved after 145 and 142 seconds |
+| `kp-a3`, first time | Right | Rolled back and resolved after 135 seconds |
+| `kp-a3`, second time, same report | **Wrong**: `dependency_timeout`, supported. `bad_configuration` was second. | Given to a person, because that cause has no repair |
+| `kp-a2` | Right | Given to a person, as expected |
+
+- The wrong answer quotes the change from 3.0 to 0.003 and calls it unrealistically low. In the held-out cases the same fault was right three times out of three, so that was partly luck.
+- **A restart that could not happen:** the API was stopped just before the approval. The repair ended as `failed`, the incident went to a person, and the report says that nothing was changed. The worker's log does not contain the repair token.
+- All eleven reports were read, and each agrees with what was done. A script compared every piece of evidence that they quote with what the platform had stored, and all were identical.
+
 2 January 2027, [the held-out cases, scored once](../evals/results/2027-01-02T052409Z-held-out.md):
 
 - **16 of 20 for the full version**, 15 without runbooks, 9 for the rules. Predicted: 11, 12 and 11. Rules first would have had 19, and 16 was predicted. [The guide](learning/phase-8-evaluation.md#what-the-held-out-cases-showed) explains each mistake.

@@ -1,8 +1,8 @@
 # Progress
 
 **Last updated:** 2 January 2027
-**Current phase:** the end of Phase 8 and Phase 9. Everything in version 1 is built except one repair that is left for the developer (`quarantine_message`). What remains is measuring: the twenty new cases are being recorded, then the searches are compared, and then the held-out cases are scored once. The diagnosis can still be wrong.
-**Branches:** each is built on the one before it: `evaluation`, `incident-report`, `retrieval`, `model-limits`, `api-faults`, `web`, `security-review`. The first three are on GitHub. None is merged.
+**Current phase:** version 1 is built, measured and documented, except one repair that is left for the developer (`quarantine_message`). Nothing since `evaluation` is merged. Sentinel named the right cause in 16 of 20 held-out cases, so it can still be wrong.
+**Branches:** each is built on the one before it: `evaluation`, `incident-report`, `retrieval`, `model-limits`, `api-faults`, `web`, `security-review`, `results`. The first three are on GitHub. None is merged.
 **Repository:** <https://github.com/MZ2839/sentinel-ai> (public)
 **Project location:** `~/projects/sentinel-ai` in WSL (Ubuntu). The OneDrive copy is out of date and should not be edited.
 
@@ -31,7 +31,7 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 
 | Condition | State |
 |---|---|
-| 1. Works five times in a row from a clean start with a real local model | **Partly met.** Five of five were diagnosed, repaired and resolved on 29 December 2026. The plan's description also ends with a written report. That is built since 31 December 2026 and was not part of those five runs, so they have to be repeated with it. |
+| 1. Works five times in a row from a clean start with a real local model | Met on 2 January 2027. Five of five were diagnosed, approved, repaired, resolved by measurements and written up, each on its own copy of the company after 75 quiet minutes. Claude read all five reports. [One of them](docs/examples/paused-worker.md) is kept. |
 | 2. Every claim in the diagnosis links to stored evidence | Met for each cause: an answer that cites nothing, or something that does not exist, is refused. Nothing checks that the wording of an explanation agrees with what it cites. |
 | 3. Execution without a valid approval is refused by the backend | Tested |
 | 4. Not resolved if the worker is resumed but the queue does not drain | Tested, and seen live |
@@ -44,9 +44,9 @@ The acceptance criteria are the five MVP conditions in [PROJECT_PLAN.md](PROJECT
 | 3a. Evidence from metrics and logs | Merged. See [the guide](docs/learning/phase-3-evidence.md). |
 | 3b. Runbooks, and search over them | Merged. See [the guide](docs/learning/phase-3-runbooks.md). |
 | 3c. Evidence stored with each investigation | Merged. Tested in real containers with a healthy system and with all three faults live. See [the guide](docs/learning/phase-3-investigations.md). |
-| 4. AI diagnosis with checked citations | Merged. **Not reliable**: 1 of 3 different live faults, and misled by traces of an earlier fault. See [the guide](docs/learning/phase-3-diagnosis.md). |
+| 4. AI diagnosis with checked citations | Merged, and improved on `evaluation`. Right in 16 of 20 held-out cases. See [the guide](docs/learning/phase-3-diagnosis.md) and [the results](docs/learning/phase-8-evaluation.md#what-the-held-out-cases-showed). |
 | 5. Approval, action and measured verification | Merged. Tested live. See [the guide](docs/learning/phase-3-repairs.md). |
-| 6. Written incident report | Implemented and tested with a database and in a browser. Not merged, and not yet read at the end of a live repair with the real model. See [the guide](docs/learning/phase-3-report.md). |
+| 6. Written incident report | Implemented, tested with a database and in a browser, and read at the end of eleven live incidents with the real model. Not merged. See [the guide](docs/learning/phase-3-report.md). |
 
 ## Phase 4 acceptance criteria, search
 
@@ -71,7 +71,7 @@ See [the guide](docs/learning/phase-6-web.md).
 | Each limit (time, calls, tokens, cost) stops a run cleanly | Tested, with a stand-in for the model. Tokens are also tested with a database. |
 | Changing provider is a configuration change | Tested with a stand-in for Anthropic's servers. **Never tried with a real key.** |
 | External providers are refused unless enabled | Tested |
-| Three more faults, and two more repairs | Tested live: each fault appears, is distinct, resets, and is repaired if it has a repair. Not yet tried with the AI model. |
+| Three more faults, and two more repairs | Tested live: each fault appears, is distinct, resets, and is repaired if it has a repair. With the real model, live: 2 of 2, 1 of 1 and 1 of 2 were diagnosed correctly. |
 
 See the guides to [the limits](docs/learning/phase-7-limits.md) and to [the faults](docs/learning/phase-7-api-faults.md).
 
@@ -112,17 +112,14 @@ The answers were written by Claude at the developer's request, before any scorin
 
 ## Where work stopped
 
-The last branch is `security-review`, in the worktree `sentinel-ai-report`. A second worktree, `sentinel-ai-recording`, only exists for the recording and can be removed afterwards.
+The last branch is `results`, in the worktree `sentinel-ai-report`.
 
 ## Next steps
 
 1. Developer exercises: the incident summary endpoint in [docs/learning/phase-1.md](docs/learning/phase-1.md), the oldest-message metric in [docs/learning/phase-2.md](docs/learning/phase-2.md), disabling an account in [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md), and `quarantine_message` in [docs/learning/phase-3-ops-control.md](docs/learning/phase-3-ops-control.md). The last one is needed for v1. A fifth, a metric for worker restarts, is in [docs/learning/phase-3-evidence.md](docs/learning/phase-3-evidence.md).
-2. **Developer:** read the eight answers that [evals/README.md](evals/README.md) calls open to argument before the held-out cases are scored. Claude has decided them for now, and a person who did not write them would be a better judge.
-3. Save the new recordings, and compare the searches by the rule that is already written.
-4. Score all twenty development cases, settle the final version, and score the held-out cases once. Small gains may be luck, because five versions have already been compared on the same ten cases.
-5. Decide what the model is for. Rules could answer first, with the model for what they do not know. The three API faults, which have no rule, are the first fair evidence for that.
-6. Repeat the five live runs of a paused worker and read the report at the end of each. This completes the MVP.
-7. Start the project from a fresh copy with the README alone.
+2. **Developer:** decide whether rules should answer first, with the model for what they do not know. By the rule written beforehand it is worth building: 19 of 20 held-out cases against 16. It changes what the project is, because known faults would then be found without AI. It also needs new cases, because these have been used.
+3. **Developer:** read the eight answers that [evals/README.md](evals/README.md) calls open to argument. It is too late to change a label, because the scores are known. It is not too late to disagree in writing.
+4. Merge the branches, in order.
 
 ## Decisions
 
@@ -201,13 +198,11 @@ Changed during Phase 9:
 - Why the same question can get a different answer. It seems to depend on what the model was asked before, and something that Ollama keeps between questions is a guess.
 - How much the wording of a report matters. `dev-03` uses new words for a moment close to one that the model got wrong live, and this time it was right.
 - Anything about Anthropic's models: whether the real service accepts our requests, how well they diagnose and what they really cost.
-- How accurate the diagnosis is on cases that nobody has tuned for.
-- What the AI model makes of the three API faults. No model has seen them yet.
+- How accurate the diagnosis is for other kinds of fault, or in a real company.
 - Whether leftovers from a repaired fault caused the live errors. The trials of a paused worker suggest it. The other two faults have not been tried live from a clean start.
-- A repair that ends as `failed` or `unknown` has been tested only automatically, and not in the running stack.
+- A repair that ends as `unknown` has been tested only automatically. One that ends as `failed` was tried in the running stack.
 - Why `kp-q2` is called `worker_stopped`. The worker writes a log event with that same name, which may be the reason.
 - The live fault tests do not run in CI.
-- How well runbook search works in general. It has been measured on three similar cases, with runbooks and faults by the same author.
-- Each fault has one recording, from one moment. How the evidence looks at other times is tested only with made-up readings.
+- How well runbook search works in general. It has been measured on 42 questions, with runbooks, questions and faults by the same author.
 - Some AWS prices are estimates (marked in the plan).
 - Whether Amazon RDS supports PostgreSQL 18 with pgvector 1.0.

@@ -6,6 +6,8 @@ A guided tour of how Sentinel AI tells the story of an incident without making a
 
 `GET /api/v1/incidents/{incident_id}/report` returns one Markdown document: how the incident ended, what was reported, what was found, what was done, the timeline and the evidence that was cited. It can be read at any time, also before the end, by anyone who may view incidents.
 
+[A real one](../examples/paused-worker.md) comes from a live repair, and [another](../examples/wrong-setting-missed.md) from an incident that Sentinel got wrong.
+
 **No model is used.** The report is a template filled from stored records. The model's explanations are quoted and marked as its words.
 
 ## Try it

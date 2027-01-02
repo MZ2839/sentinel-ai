@@ -162,9 +162,9 @@ Scored once, on 2 January 2027. The [full tables](../../evals/results/2027-01-02
 
 `full` was right in ten cases that the rules missed, and the rules in three that it missed (p = 0.09). Twenty cases cannot settle that.
 
-**The model is better than predicted, and partly for an easy reason.** All seven API faults were right. For `kp-a3` one log line nearly states the cause: `address_lookup_timeout_seconds=3.0 -> 0.003`. Finding that line among 16 metrics and logs is useful work, and it is reading more than reasoning. The held-out half also has more of these faults than the development half, 7 against 4, so 16 of 20 does not mean that the model got better since 14 of 20.
+**The model is better than predicted, and partly for an easy reason.** All seven API faults were right. For `kp-a3` one log line nearly states the cause: `address_lookup_timeout_seconds=3.0 -> 0.003`. Finding that line among 16 metrics and logs is useful work, and it is reading more than reasoning. It is not certain either: in two live runs later that day, with the same report, it was right once. The held-out half also has more of these faults than the development half, 7 against 4, so 16 of 20 does not mean that the model got better since 14 of 20.
 
-**The rules were fitted to the cases that their author knew.** They were right on all ten email faults of the development half and on five of nine here. They missed three paused workers, because each had a history:
+**The rules were fitted to the cases that their author knew.** They were right on all ten email faults of the development half and on five of nine here. They missed three of the four paused workers. Two had another fault in their recent past, and one pause was not new:
 
 | Case | Why the rules said nothing |
 |---|---|
@@ -212,7 +212,7 @@ Try each one aloud before opening the answer.
 
 <details><summary>1. Your rules went from 16 of 20 to 9 of 20. What happened?</summary>
 
-Two things. The held-out half has more faults that no rule covers. And the rules were written by someone who had seen the development cases, so they only worked when nothing had gone wrong shortly before. Three paused workers had a fault in their recent past, and the rules missed all three. That is overfitting without any machine learning. Only cases that were kept aside could show it.
+Two things. The held-out half has more faults that no rule covers. And the rules were written by someone who had seen the development cases, so they only worked on incidents like those. They missed three of four paused workers: two came after another fault, and one pause was older than the ten minutes that the rules look at. That is overfitting without any machine learning. Only cases that were kept aside could show it.
 </details>
 
 <details><summary>2. How do you know that your AI is any good?</summary>

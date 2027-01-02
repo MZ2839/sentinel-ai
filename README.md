@@ -12,7 +12,7 @@ The company, its customers and its faults are simulated. That is deliberate: bec
 
 ## Status
 
-Early development. This table is the honest state of the project, and [PROGRESS.md](PROGRESS.md) has the detail.
+The first version is nearly complete: one repair is still missing. This table is the honest state of the project, and [PROGRESS.md](PROGRESS.md) has the detail.
 
 | Part | State |
 |---|---|
@@ -24,7 +24,7 @@ Early development. This table is the honest state of the project, and [PROGRESS.
 | Runbook search, using the report and whatever the metrics and logs show to be unusual | Working |
 | Investigations that run in the background and keep numbered evidence that cannot be changed | Working |
 | AI diagnosis by a local model, with citations that are checked and weak answers given to a person | Working. Right in 16 of 20 held-out cases, so **not reliable enough to act alone**: see [the results](#results-so-far). |
-| Repairs that need a person's approval and are judged by measurements | Working for three: resume the worker, restart the bookings API, roll back its settings. Only the first has been tried together with the AI model. |
+| Repairs that need a person's approval and are judged by measurements | Working for three: resume the worker, restart the bookings API, roll back its settings. All three have been tried with the real AI, a few times each. |
 | Limits on time, questions, tokens and cost, checked before each question | Working |
 | A cloud model instead of the local one | Off by default. Built and tested without a real key, so never used. |
 | A written report of each incident, made from stored records and without AI | Working |
@@ -123,7 +123,7 @@ The investigator has to gather evidence to tell the faults of a family apart, be
 | **AI with runbooks, as Sentinel works today** | **16 of 20** | 58% to 92% | 5 of 9 | 7 of 7 | 4 of 4 | 3 |
 | Rules first, and the AI if no rule fits (worked out, not built) | 19 of 20 | 76% to 99% | 8 of 9 | 7 of 7 | 4 of 4 | 0 |
 
-- **On the cases used for development it was 14 of 20, and the rules had 16.** The rules were written by someone who knew those cases. They failed on new ones whenever another fault had come shortly before.
+- **On the cases used for development it was 14 of 20, and the rules had 16.** The rules were written by someone who knew those cases. On new ones they missed three of four paused workers, two of them because another fault had come before and one because the pause was more than ten minutes old.
 - **The API faults turned out to be easy for it.** In three of the seven, one log line nearly states the cause.
 - **One fault was never found.** When a single bad message crashes the worker, the AI blames the code or the worker, in all five cases of both halves.
 - **It never says that nothing is wrong.** Ordinary code notices that the support is too weak.
@@ -133,30 +133,20 @@ The predictions were written first and were mostly wrong: 11 was expected. [The 
 
 **Searching the runbooks.** Keyword search, vector search and both together were compared on 42 questions, with the rule for choosing written first. Keyword search stays: vector search was better for questions in other words (14 of 14 against 4) and much worse for real incidents (3 of 14 against 8). [The comparison](evals/retrieval/README.md) has the numbers.
 
-The earlier trials below are a few examples and not an accuracy rate.
+**In the running system, with the real AI**
 
-**Three different faults and a healthy system, once each**
+Measured on 2 January 2027. Each run began with a person's report and ended with a written one.
 
-| Trial | Faults diagnosed correctly | Healthy system |
+| Fault | The system before it | Right diagnosis, repaired and confirmed by measurements |
 |---|---|---|
-| Recorded evidence, first version | 1 of 3 | Correctly given no supported cause |
-| Recorded evidence, second version | 2 of 3 | Correctly given no supported cause |
-| Live faults, one after another, second version | 1 of 3 | **Wrongly** given a supported cause |
+| The email worker is paused | Five separate copies, each after 75 quiet minutes | 5 of 5, about 90 seconds after the report |
+| Database connections are not given back | Ten minutes after another fault | 2 of 2 |
+| A wrong time limit was deployed | Ten minutes after another fault | 1 of 2. [In the other one](docs/examples/wrong-setting-missed.md) it describes the wrong setting and then blames the address company, so a person had to take over. |
+| The address company is slow | Ten minutes after another fault | Right in 1 of 1. There is no repair for this, so it went to a person, as it should. |
 
-In the live trial no fault was active, but the system was not quite healthy. Resetting the last fault had just deleted about 1,000 waiting emails. The answer was wrong either way.
+[One of the reports](docs/examples/paused-worker.md) shows what comes out at the end. These are a few examples and not an accuracy rate. An earlier version got the paused worker wrong **seven times out of seven**, because a crash from an hour before misled it. [The history](docs/test-history.md) has that and every other failed trial.
 
-**One fault, a paused worker, several times in a row, second version**
-
-| Start | Diagnosed correctly | Repaired and resolved |
-|---|---|---|
-| Another fault had crashed the worker 55 minutes earlier | **0 of 7** | None. All were given to a person. |
-| Clean, after 75 minutes of normal running | 5 of 5 | 5 of 5, confirmed by measurements |
-
-Every cited piece of evidence existed, yet every wrong diagnosis also passed the checks. Traces of an earlier fault are the likely reason for many of the errors. 
-
-A wrong diagnosis must not end as a success, so that was tried too, with a script in place of the AI. A wrong repair that a person approved, and a repair that did not help, both went to a person and were not marked as resolved.
-
-The guides to [the diagnosis](docs/learning/phase-3-diagnosis.md) and [the repairs](docs/learning/phase-3-repairs.md) have the detail.
+A wrong diagnosis must not end as a success. A wrong repair that a person approved, a repair that did not help, and a restart that never happened were all tried. Each went to a person and was not marked as resolved.
 
 ## Tests
 
@@ -280,7 +270,8 @@ uv run pytest tests/live     # needs the simulated company running
 - [ARCHITECTURE.md](ARCHITECTURE.md): design, technology choices, database and security
 - [PROJECT_PLAN.md](PROJECT_PLAN.md): scope, roadmap and costs
 - [PROGRESS.md](PROGRESS.md): what is done and what is next
-- [docs/learning/phase-8-evaluation.md](docs/learning/phase-8-evaluation.md): guided tour of how the diagnosis is measured, and what the first run showed
+- [docs/demo.md](docs/demo.md): how to show it in ten minutes, and what not to claim
+- [docs/learning/phase-8-evaluation.md](docs/learning/phase-8-evaluation.md): guided tour of how the diagnosis is measured, and of every mistake in the final test
 - [docs/learning/phase-1.md](docs/learning/phase-1.md): guided tour of the backend, with interview questions
 - [docs/learning/phase-2.md](docs/learning/phase-2.md): guided tour of the simulated company and its faults
 - [docs/learning/phase-3-login.md](docs/learning/phase-3-login.md): guided tour of login and roles
