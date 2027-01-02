@@ -22,10 +22,10 @@ from sqlalchemy.orm import Session
 from evals.cases import FOLDER, ROOT, Case, Label, Split, load_cases, load_labels
 from evals.report import describe
 from evals.rules import diagnose_by_rules
-from evals.scoring import Configuration, Run, is_right
+from evals.scoring import ASKED, Configuration, Run, is_right
 from sentinel.core.config import ModelSettings, Settings
 from sentinel.core.db import build_engine
-from sentinel.core.errors import ModelUnavailableError
+from sentinel.core.errors import LimitReachedError, ModelUnavailableError
 from sentinel.evidence.collect import collect_all
 from sentinel.evidence.items import EvidenceItem, Window
 from sentinel.evidence.recording import RecordedSource
@@ -35,7 +35,8 @@ from sentinel.investigations.diagnosis import PROMPT_VERSION, Attempt, Outcome, 
 from sentinel.investigations.service import WORKING_TIME
 from sentinel.knowledge.documents import read_folder
 from sentinel.knowledge.service import load_runbooks
-from sentinel.llm.provider import ModelProvider, OllamaProvider
+from sentinel.llm.choose import open_model
+from sentinel.llm.provider import ModelProvider
 
 RESULTS = FOLDER / "results"
 
@@ -94,7 +95,7 @@ def temporary_runbooks(database_url: str) -> Generator[Session]:
 def gather(case: Case, session: Session | None) -> Material:
     recording = case.read_recording()
     source, window = RecordedSource(recording), Window.ending(recording.ended_at)
-    items = collect_all(source, window)
+    items = collect_all(source, window, recording.metrics)
     runbooks = collect_runbooks(session, case.report, items) if session else []
     by_rules = diagnose_by_rules(source, window)
     return Material(case, items, runbooks, by_rules, len(source.misses))
@@ -129,9 +130,12 @@ def answer_case(
         items = items + material.runbooks
     attempts: list[Attempt] = []
     deadline = time.monotonic() + WORKING_TIME.total_seconds()
-    answer = diagnose(
-        model, case.report, items, lambda: deadline - time.monotonic(), attempts.append
-    )
+    try:
+        answer = diagnose(
+            model, case.report, items, lambda: deadline - time.monotonic(), attempts.append
+        )
+    except LimitReachedError:
+        answer = None  # Sentinel would have had no answer either
     cause = answer.causes[0].cause if answer else None
     outcome = judge(answer, items) if answer else None
     return Run(
@@ -147,6 +151,7 @@ def answer_case(
         input_tokens=sum(attempt.input_tokens for attempt in attempts),
         output_tokens=sum(attempt.output_tokens for attempt in attempts),
         milliseconds=sum(attempt.milliseconds for attempt in attempts),
+        cost_usd=float(sum(attempt.cost_usd for attempt in attempts)),
     )
 
 
@@ -191,11 +196,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="evals/run.sh", description=__doc__)
     parser.add_argument("--split", type=Split, choices=list(Split), default=Split.DEVELOPMENT)
     parser.add_argument("--repeats", type=int, choices=[1, 3, 5], default=1)
-    parser.add_argument(
-        "--only", type=Configuration, choices=list(Configuration), nargs="+", metavar="NAME"
-    )
+    parser.add_argument("--only", type=Configuration, choices=ASKED, nargs="+", metavar="NAME")
     arguments = parser.parse_args()
-    configurations: list[Configuration] = arguments.only or list(Configuration)
+    configurations: list[Configuration] = arguments.only or list(ASKED)
     commit = environ.get("EVALS_COMMIT", "unknown")
     if reason := refuse_to_start(arguments.split, commit):
         sys.exit(reason)
@@ -227,11 +230,12 @@ def main() -> None:
         runs = run_all(configurations, materials, labels, arguments.repeats, None, show)
     else:
         llm = ModelSettings()
-        with httpx2.Client(base_url=llm.ollama_url) as ollama:
-            model = OllamaProvider(ollama, llm.llm_model, llm.llm_context_tokens)
+        with open_model(llm) as model, httpx2.Client(base_url=llm.ollama_url) as ollama:
             try:
-                about.model, about.context_tokens = llm.llm_model, llm.llm_context_tokens
-                about.model_digest, about.ollama = _identify(ollama, llm.llm_model)
+                about.model = model.model
+                if not model.external:  # a provider elsewhere does not say what it runs
+                    about.context_tokens = llm.llm_context_tokens
+                    about.model_digest, about.ollama = _identify(ollama, llm.llm_model)
                 runs = run_all(configurations, materials, labels, arguments.repeats, model, show)
             except (httpx2.HTTPError, ModelUnavailableError) as error:
                 # Counting this as a wrong answer would blame the model for a broken connection.

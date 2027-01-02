@@ -65,6 +65,14 @@ def test_lines_are_sorted_and_plain_text_is_kept() -> None:
     ]
 
 
+@pytest.mark.parametrize("depth", [500, 5_000, 200_000])
+def test_a_line_that_is_nested_too_deeply_does_not_stop_the_investigation(depth: int) -> None:
+    text = '{"a": ' * depth + "1" + "}" * depth
+    streams = [{"values": [[str(int(AT) * 10**9), text]]}]
+    [line] = replying(streams).newest_lines(Service.PARCELS_API, "info", "x", PERIOD, 20)
+    assert str(line.fields)
+
+
 def test_text_from_logs_cannot_change_the_query() -> None:
     query = log_query(Service.PARCELS_API, "info", 'x" or service="secret')
     assert query.endswith(r'event="x\" or service=\"secret"')

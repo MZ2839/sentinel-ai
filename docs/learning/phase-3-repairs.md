@@ -65,6 +65,8 @@ Two people signed in through the real API: an operator who reported and investig
 
 The first row came first, and it stays here because it matters. Sentinel looks back 70 minutes, and the model blamed the old crash instead of the new pause. The evidence helped to mislead it: the crash was marked as unusual and the new pause was not. No prompt or evidence was changed between the two trials.
 
+**Repeated on 2 January 2027** with a better version, on five separate copies that were each fully clean: 5 of 5 again. Right after that, the two newer repairs were tried on the same copies. Restarting the API worked twice in two tries. Rolling back its settings worked once in two, because the second diagnosis blamed the address company.
+
 So the model handles this fault on a quiet system and can be fooled when something else broke recently. Five similar runs of one fault are not an accuracy rate. Only the first of the five was fully clean, because each later run could still see the pauses before it.
 
 **With a stand-in for the model**

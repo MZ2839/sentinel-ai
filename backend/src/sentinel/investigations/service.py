@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from sentinel.core.db import storable, utc_now
+from sentinel.core.db import get_locked, storable, utc_now
 from sentinel.core.errors import ConflictError, NotFoundError
 from sentinel.evidence.items import EvidenceItem
 from sentinel.incidents.models import EventType, Incident
@@ -183,14 +183,15 @@ def fail(session: Session, job: Job, reason: EndReason, detail: str) -> bool:
     """Record why there is no result.
 
     The incident stays as it is, so that a person can try again. If the model was asked and had no
-    good answer, trying again is unlikely to help, so the incident goes to a person.
+    good answer, or a limit was reached, trying again is unlikely to help, so the incident goes to
+    a person.
     """
     incident = lock_incident(session, job.incident_id)
     investigation = _lock_running(session, job.investigation_id)
     if investigation is None:
         return False
     _finish(session, investigation, InvestigationStatus.FAILED, reason, detail)
-    if reason is EndReason.ANSWER_REFUSED:
+    if reason in {EndReason.ANSWER_REFUSED, EndReason.LIMIT_REACHED}:
         _escalate(session, incident, detail)
     session.commit()
     return True
@@ -221,7 +222,7 @@ def _escalate(session: Session, incident: Incident, note: str) -> None:
 
 def _lock_running(session: Session, investigation_id: UUID) -> Investigation | None:
     """A slow worker may find that its investigation was given up on. Its result is dropped."""
-    investigation = session.get_one(Investigation, investigation_id, with_for_update=True)
+    investigation = get_locked(session, Investigation, investigation_id)
     if investigation.status is InvestigationStatus.RUNNING:
         return investigation
     session.rollback()

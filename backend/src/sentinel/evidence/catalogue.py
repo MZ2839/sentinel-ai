@@ -26,6 +26,8 @@ class Metric(StrEnum):
     EMAIL_DELAY = "email_delay"
     API_ERROR_SHARE = "api_error_share"
     API_RESPONSE_TIME = "api_response_time"
+    DATABASE_CONNECTIONS = "database_connections"
+    ADDRESS_LOOKUP_TIME = "address_lookup_time"
 
 
 class MetricDefinition(NamedTuple):
@@ -67,6 +69,17 @@ METRICS: Mapping[Metric, MetricDefinition] = {
     Metric.API_RESPONSE_TIME: MetricDefinition(
         "API response time in seconds, for the slowest 5% of requests",
         "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[1m])))",
+        0.1,
+    ),
+    Metric.DATABASE_CONNECTIONS: MetricDefinition(
+        "Share of the API's database connections that are in use (0 to 1)",
+        "sum(database_connections_in_use) / sum(database_connections_limit)",
+        0.3,
+    ),
+    # Another company runs this service, so all that can be seen is how long the API waited for it.
+    Metric.ADDRESS_LOOKUP_TIME: MetricDefinition(
+        "Seconds that the API waited for the address service, for the slowest 5% of lookups",
+        "histogram_quantile(0.95, sum by (le) (rate(address_lookup_seconds_bucket[1m])))",
         0.1,
     ),
 }

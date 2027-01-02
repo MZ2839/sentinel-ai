@@ -1,5 +1,6 @@
 """Finds runbook sections by keyword, with PostgreSQL's full-text search."""
 
+from collections.abc import Iterable
 from typing import NamedTuple
 from uuid import UUID
 
@@ -33,6 +34,13 @@ def search_runbooks(
     session: Session, words: str, service_id: UUID | None = None
 ) -> list[RunbookSection]:
     """Return the best sections of the best runbooks. `words` is plain text, never a query."""
+    return choose_sections(rank_by_keyword(session, words, service_id))
+
+
+def rank_by_keyword(
+    session: Session, words: str, service_id: UUID | None = None
+) -> list[RunbookSection]:
+    """Return every section that shares a word, best first."""
     # plainto_tsquery treats everything as ordinary words, but needs all of them to match, and an
     # incident report never matches completely. Its result is safe to change from "and" to "or".
     every_word = cast(plainto_tsquery("english", words), Text)
@@ -57,8 +65,15 @@ def search_runbooks(
         # The last two make the order the same every time when scores are equal.
         .order_by(score.desc(), KnowledgeDocument.slug, DocumentChunk.position)
     )
-    # There are only a few dozen sections, so they can be grouped here and not in SQL.
+    return [RunbookSection(*row) for row in rows]
+
+
+def choose_sections(ranked: Iterable[RunbookSection]) -> list[RunbookSection]:
+    """Keep a few sections of each of the best runbooks.
+
+    There are only a few dozen sections, so they can be grouped here and not in SQL.
+    """
     best: dict[str, list[RunbookSection]] = {}
-    for section in (RunbookSection(*row) for row in rows):
+    for section in ranked:
         best.setdefault(section.slug, []).append(section)
     return [s for sections in list(best.values())[:MAX_RUNBOOKS] for s in sections[:SECTIONS_EACH]]

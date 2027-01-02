@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/* Every colour has a meaning. Text and its background reach a contrast of 4.5 to 1 in both themes. */
+@theme {
+  --color-page: light-dark(#f7f8f8, #101415);
+  --color-card: light-dark(#ffffff, #181e1f);
+  --color-line: light-dark(#d9dfdf, #2e3839);
+  --color-ink: light-dark(#172021, #e6ebeb);
+  --color-soft: light-dark(#536163, #a0adaf);
+  --color-brand: light-dark(#0f766e, #5eead4);
+  --color-brand-ink: light-dark(#ffffff, #0b2422);
+  --color-good: light-dark(#166534, #86efac);
+  --color-warn: light-dark(#92400e, #fcd34d);
+  --color-bad: light-dark(#b42318, #fda29b);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  @apply bg-page text-ink antialiased;
+}
+
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-brand;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+.report {
+  @apply space-y-3 text-sm leading-relaxed wrap-anywhere;
+}
+.report h1 {
+  @apply text-lg font-semibold;
+}
+.report h2 {
+  @apply mt-6 border-b border-line pb-1 font-semibold;
+}
+.report h3 {
+  @apply mt-4 font-semibold;
+}
+.report ul {
+  @apply list-disc pl-5;
+}
+.report blockquote {
+  @apply border-l-2 border-line pl-3 text-soft;
+}
+.report pre {
+  @apply overflow-x-auto rounded border border-line bg-page p-3 text-xs whitespace-pre-wrap;
+}
+.report table {
+  @apply block w-full overflow-x-auto text-left;
+}
+.report th,
+.report td {
+  @apply border-b border-line px-2 py-1 align-top;
+}

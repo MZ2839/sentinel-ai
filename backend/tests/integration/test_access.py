@@ -20,12 +20,17 @@ PUBLIC = {
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/logout"),
 }
+# What the API looks like is not a secret, because the code is public. It contains no data.
+DESCRIPTION = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 
 
 def protected_routes(app: FastAPI) -> Iterator[tuple[str, str]]:
+    routes = list(iter_route_contexts(app.routes))
+    # Anything of another kind, such as a mounted app or a folder of files, is not checked below.
+    assert {r.path for r in routes if not isinstance(r.original_route, APIRoute)} == DESCRIPTION
     found = {
         (method, route.path)
-        for route in iter_route_contexts(app.routes)
+        for route in routes
         if isinstance(route.original_route, APIRoute) and route.path
         for method in route.methods or ()
     }

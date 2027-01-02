@@ -3,10 +3,11 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
 
 from sentinel.evidence.items import EvidenceKind
 from sentinel.incidents.schemas import PersonOut
+from sentinel.investigations.causes import MEANINGS, Cause
 from sentinel.investigations.diagnosis import Outcome
 from sentinel.investigations.models import EndReason, InvestigationStatus
 
@@ -29,6 +30,12 @@ class HypothesisOut(BaseModel):
     supports: list[str]
     contradicts: list[str]
 
+    @computed_field
+    @property
+    def meaning(self) -> str | None:
+        """None for a cause that has left the list since."""
+        return MEANINGS[Cause(self.cause)] if self.cause in set(Cause) else None
+
 
 class ModelCallOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -38,6 +45,7 @@ class ModelCallOut(BaseModel):
     input_tokens: int
     output_tokens: int
     milliseconds: int
+    cost_usd: float
     refused: str | None
 
 

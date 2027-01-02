@@ -1,0 +1,40 @@
+id = "kp-a2"
+family = "slow-or-failing-api"
+
+[ticket]
+title = "Booking takes ages and mostly fails"
+description = """
+Customers wait a few seconds after they press Book and most of them get an error. Some bookings do \
+go through. Looking up a parcel that is already booked works."""
+severity = "p1"
+
+[answer]
+cause_code = "dependency_timeout"
+root_cause = """
+The address lookup, which another company runs, takes between 1.5 and 8 seconds to answer. The API \
+stops waiting after three seconds and refuses the booking. Our own services are healthy."""
+remediation = "none" # nobody here can repair another company's service, so escalate
+
+[[symptoms]]
+description = "The address service is slow"
+source = "prometheus"
+query = 'histogram_quantile(0.95, sum by (le) (rate(address_lookup_seconds_bucket[30s])))'
+above = 1
+
+[[symptoms]]
+description = "Many requests fail"
+source = "prometheus"
+query = 'sum(rate(http_requests_total{status=~"5.."}[30s])) / sum(rate(http_requests_total[30s]))'
+above = 0.3
+
+[[symptoms]]
+description = "The API says that it stopped waiting"
+source = "loki"
+query = 'sum(count_over_time({service="parcels-api"} | json | event="address_lookup_timeout" [1m]))'
+above = 2
+
+[[symptoms]]
+description = "Database connections are free"
+source = "prometheus"
+query = 'max_over_time(database_connections_in_use[30s]) / database_connections_limit'
+below = 0.9

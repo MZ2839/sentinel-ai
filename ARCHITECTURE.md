@@ -18,8 +18,8 @@ One backend codebase runs as two processes: a web API and a background worker. T
 
 ```mermaid
 flowchart LR
-    operator([Operator]) --> spa[React app]
-    spa -->|REST and SSE| api
+    operator([Operator]) --> web[Web page, served by nginx]
+    web -->|passes /api on| api
 
     subgraph platform[Sentinel platform]
         api[FastAPI app]
@@ -38,10 +38,10 @@ flowchart LR
     worker -.->|only when enabled| cloud
 
     subgraph demo[Demo company]
-        web[parcels-web] --> papi[parcels-api]
         traffic[traffic] --> papi
         papi --> pdb[(parcels-db)]
         papi --> redis[(Redis)]
+        papi --> lookup[address-lookup, another company]
         redis --> notifier[notifier-worker]
         control[ops-control]
         faults[fault-injector]
@@ -59,18 +59,22 @@ flowchart LR
     worker -->|read only| prom
     worker -->|read only| loki
     worker -->|approved actions only| control
-    api -.->|simulation lab, Phase 6| faults
+    control --> redis
 ```
 
 The demo company is a fictional parcel service, "Kookaburra Parcels". Customers book parcels through the API, which queues notification messages for a worker to send.
 
 **No component has access to the Docker daemon.** `ops-control` offers a few fixed endpoints, such as resuming the worker. To restart a service, it asks the service to exit and Docker's restart policy brings it back. `fault-injector` is separate and has different credentials, so the path that repairs things cannot break them.
 
-**Not built yet.** `parcels-web` waits until a fault needs it, and until then `traffic` calls the API directly.
+**The web page** is built into static files, and nginx passes `/api` on. Everything has one address, so the login cookie is first-party and the API needs no permission for other websites. The page asks for news every two seconds while Sentinel works and every 15 seconds otherwise. It decides nothing: the API checks every request again.
 
-**Keeping the answer hidden.** Sentinel's worker joins `kookaburra-telemetry`, which holds Prometheus and Loki. It also joins `kookaburra-control`, which holds only `ops-control`. It joins no others, and the API joins neither. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`. The simulation lab in Phase 6 will need a new, authenticated route to it.
+**Not built.** `parcels-web`, because no fault needs it. `traffic` calls the API directly. The simulation lab page was cut, as the plan allows, so nothing that people can reach can start a fault.
 
-**Carrying out repairs.** `ops-control` has one route for each action, and so far only `resume_worker`. It needs a secret token, and its Redis user can only delete the pause flag. A fault in its code therefore cannot pause the worker, read a message or empty the queue. It reports what it did and never that a problem is solved. Only Sentinel's worker has the token. The API has neither the token nor a route to the service.
+**Keeping the answer hidden.** Sentinel's worker joins `kookaburra-telemetry`, which holds Prometheus and Loki. It also joins `kookaburra-control`, which holds only `ops-control`. It joins no others, and the API joins neither. The fault injector is not scraped, its logs are not collected, and it accepts commands only from inside its own container. It publishes no port, because Docker Desktop lets any container reach published ports through `host.docker.internal`.
+
+**Another company's service.** `address-lookup` stands for a supplier. Bookings depend on it, and nothing about it is collected, because nobody can read a supplier's logs. The investigator sees only how long the bookings API waited for it.
+
+**Carrying out repairs.** `ops-control` has one route for each of its three actions. It needs a secret token. Its Redis user can delete the pause flag and the deployed settings, and leave or withdraw a request for a restart. A fault in its code therefore cannot pause the worker, deploy a setting, read a message or empty the queue. It reports what it did and never that a problem is solved. Only Sentinel's worker has the token. The API has neither the token nor a route to the service, so it cannot call it. It does write the approvals that the worker acts on, so somebody who had taken over the API could approve a repair from the list. They could not do anything that is not on it.
 
 **Collecting logs.** Services write JSON logs to a shared volume, which Alloy mounts read-only. Reading container output directly would need the Docker socket.
 
@@ -104,12 +108,13 @@ sequenceDiagram
     W->>DB: Recheck approval, hash and expiry
     W->>C: Resume worker
     W->>T: Measure queue depth over time
-    W->>DB: Record verification and report
+    W->>DB: Record verification
+    Op->>API: Read the written report
 ```
 
-**Built so far** is the shortest path through this diagram: collect everything in the catalogue, save it, ask the model once, check the answer. If there is a permitted repair for the cause, it waits for approval. The written report at the end of the diagram is not built. The model does not classify, plan or ask for more evidence yet, so LangGraph is not used. It arrives if a second round of evidence proves worthwhile.
+**Built so far** is the shortest path through this diagram: collect everything in the catalogue, save it, ask the model once, check the answer. If there is a permitted repair for the cause, it waits for approval. The written report is made from the stored records whenever someone reads it. The model does not classify, plan or ask for more evidence yet, so LangGraph is not used. It arrives if a second round of evidence proves worthwhile.
 
-**Limits.** These starting values will be tuned from measurements. Reaching any of them ends the investigation as inconclusive and escalates it.
+**Limits.** These starting values will be tuned from measurements. Before each question, the most that it could use is added to what has been used. If that is past a limit, the question is not asked, the investigation ends as `limit_reached` and a person takes over. Three refused answers end it as `answer_refused`, also with a person. The limits on tool calls and extra rounds wait until the model can ask for more evidence, and the limit on model calls is 3 until then.
 
 | Limit | Starting value |
 |---|---|
@@ -143,7 +148,7 @@ The brief lists nine possible agents. None needs to be an autonomous agent.
 | Root cause analysis | Structured call that ranks causes from a fixed list with citations | Yes, the central step |
 | Remediation planning | A fixed table from cause to action. The model was to choose, but it has already chosen the cause. | No |
 | Verification | Measured conditions for each action | **Never** |
-| Report | Template filled from stored records, with a short written summary | Summary only |
+| Report | Template filled from stored records. A short summary by a model was planned and left out, because nothing could check it. | No |
 
 Causes come from a list of about 20, far more than the faults that exist, plus `unknown`. This lets code score accuracy exactly. It also makes the task easier than open-ended diagnosis, which must be stated with the results.
 
@@ -184,19 +189,18 @@ An action moves through four separate records: **recommended, approved, executed
 2. The backend stores the request with an expiry time, 15 minutes later. A SHA-256 hash of the request, incident, action, target, parameters and expiry is calculated each time it is read.
 3. The approver sees exactly those values and sends the hash back. The approval records it.
 4. Before executing, the worker recalculates the hash and checks the approval, expiry, the approver's role, the catalogue and the incident's status. A request can have only one execution.
-5. Verification reads Prometheus directly. It does not trust the action's own success message. It starts 30 seconds after the repair, needs four good readings in a row, and gives up after four minutes.
-6. A repair that changed nothing is not verified, because it cannot be the reason for an improvement. The incident is escalated.
+5. Verification reads Prometheus directly. It does not trust the action's own success message. It needs four good readings in a row, and gives up after four minutes. It ignores the first 30 seconds after resuming the worker and the first 75 after a change to the API, because the rates that it reads look back that far.
+6. A repair that changed nothing is not verified, because it cannot be the reason for an improvement. The incident is escalated. A restart counts only once the API has taken the request.
+7. `roll_back_configuration` has no parameters. It removes whatever settings are deployed at that moment, also if they were deployed after the approval. The approver is told that every deployed setting is undone.
 
 An execution ends as `done`, `failed` (certainly not carried out), `unknown` (nobody can tell) or `refused` (the approval no longer held). Only `done` is verified, and none is repeated automatically. One person may start an investigation and also approve its repair. A rule that requires two people is left as an exercise.
 
 | Permitted action | Verified by |
 |---|---|
 | `resume_worker` | Queue length falling or short in four readings in a row, and emails sent in each |
-| `restart_service` | Healthy status and no further restarts |
-| `quarantine_message` | Worker stays up and the queue drains |
-| `restore_config` | Error rate back under its threshold |
-| `clear_test_cache` | Cache reachable and hit rate recovering |
-| `run_health_check` | Read-only, so nothing to verify |
+| `restart_api` | Parcels are booked, almost no request fails and answers take less than a second, in four readings in a row |
+| `roll_back_configuration` | The same three |
+| `quarantine_message` | **Not built.** Worker stays up and the queue drains |
 
 ## 7. Technology stack
 
@@ -210,14 +214,14 @@ Versions were read from the package registries on 26 December 2026. Exact versio
 | **uv** 0.14 | Python versions, packages, lock file | Poetry, pip-tools | Fast, already installed, handles all three | Young tool, but uses standard `pyproject.toml` | Phase 1 |
 | **FastAPI** 0.168 | HTTP API, validation, API docs | Django, Litestar | Typed, common in AI roles, small | No built-in admin or login. Scales by adding processes. | Phase 1 |
 | **SQLAlchemy** 2.1, **Alembic** 1.20 | Database access and migrations | SQLModel, raw SQL | Mature, with full control of transactions | Learning curve. Used synchronously for simplicity. | Phase 1 |
-| **PostgreSQL 18** | All platform data | MySQL, SQLite | Relational data, JSON, text search, vectors and queueing in one place | 19.0 is brand new, so stay on 18. Scales with larger instances and read replicas. | Phase 1 |
-| **Procrastinate** 3.12 | Background jobs stored in PostgreSQL | Celery, ARQ, Dramatiq | Survives restarts, needs no extra server, and jobs commit with the data they relate to | Suits hundreds of jobs a second, not many thousands | Phase 3 |
+| **PostgreSQL 18** | All platform data | MySQL, SQLite | Relational data, JSON, text search and queueing in one place, with room for vectors | 19.0 is brand new, so stay on 18. Scales with larger instances and read replicas. | Phase 1 |
+| **A PostgreSQL table** | Background jobs | Procrastinate, Celery, ARQ | The job and the incident are saved together or not at all, and nothing more has to run. Procrastinate was planned, and one table with `SKIP LOCKED` turned out to be enough. | The worker asks for work every two seconds. Suits a few jobs a minute. | Phase 3 |
 | **Prometheus** | Metrics store and queries | InfluxDB, CloudWatch | Industry standard, realistic for operations work | Single node | Phase 2 |
 | **Loki and Alloy** | Log store and collection | OpenSearch, files | Light, with label-based queries. Alloy replaces Promtail, which reached end of life in March 2026. | Weak at full-text search over huge volumes | Phase 2 |
 | **LangGraph** 1.3 | Runs the investigation steps | Plain Python, Temporal, Pydantic AI | See below | Fast-changing API | Only if the model can ask for more evidence |
 | **Ollama** | Local model server | llama.cpp, vLLM, LM Studio | Simple on Windows and Mac, supports schema-constrained output | One user at a time in practice. vLLM is better for concurrency. | Phase 3 |
-| **pgvector** 1.0 | Vector search | Qdrant, Chroma | No second database to keep in step | Standard vectors index up to 2,000 dimensions. Consider Qdrant at millions of chunks. | Phase 4 |
-| **React** 19, **Vite** 8, **TypeScript**, **Tailwind** 4, **shadcn/ui**, **Recharts** | Web interface | Next.js, Vue | See below | No server rendering | Phase 6 |
+| **pgvector** 1.0 | Vector search | Qdrant, Chroma | No second database to keep in step | Standard vectors index up to 2,000 dimensions. Consider Qdrant at millions of chunks. | Measured in Phase 4 and not used |
+| **React** 19, **Vite** 8, **TypeScript**, **Tailwind** 4, **TanStack Query** 5 | Web interface | Next.js, Vue | See below | No server rendering. No component library and no charts: six small components were enough. | Phase 6 |
 | **Pytest, Ruff, Pyright, Vitest, Playwright, GitHub Actions** | Tests and quality checks | mypy, Jest, Cypress | Standard and fast | | Phase 1, 6 |
 
 ### Two choices that need explaining
@@ -252,23 +256,24 @@ About 14 GiB of VRAM is realistically free. The model's weights and its KV cache
 | `qwen3.8:27b` | 18 GB | Does not fit | |
 | `qwen4:35b-a3b` | 37 GB | Does not fit | Apache 2.0 |
 
-Development uses `ministral-3:14b`, chosen by the developer. `qwen3.5:9b` would leave more room for context. The evaluation cases will decide the winner. Published rankings disagree and do not measure this task.
+Development uses `ministral-3:14b`, chosen by the developer. `qwen3.5:9b` would leave more room for context. No other model has been scored on the evaluation cases. Published rankings disagree and do not measure this task.
 
 ### Model interface
 
-Providers implement one small interface: ask once, with instructions, a question and a schema, and return text with token counts. The caller validates it, so that the cost of a refused answer is counted too. The adapter for Ollama uses its own API, because the OpenAI-compatible one cannot set the context size and the default on this card is only 4,096 tokens. A scripted stand-in serves tests. An adapter for Anthropic comes with the cloud provider.
+Providers implement one small interface: ask once, with instructions, a question and a schema, and return text with token counts. The caller validates it, so that the cost of a refused answer is counted too. The adapter for Ollama uses its own API, because the OpenAI-compatible one cannot set the context size and the default on this card is only 4,096 tokens. A scripted stand-in serves tests. The adapter for Anthropic uses its official library, without automatic retries, because a retry could pass the time limit and would not be counted.
 
-Each provider is marked local or external. **External providers are refused unless explicitly enabled**, and text passes through redaction before leaving the machine.
+Each provider is marked local or external. **External providers are refused unless explicitly enabled**: a second switch, a key and a model with a known price are all needed. Text passes through redaction inside the provider before it leaves the machine. Redaction finds passwords, keys, email addresses and phone numbers by their shape. It cannot find names. This provider has been tested only with a stand-in, never with a real key.
 
 ## 8. Retrieval
 
 1. Markdown runbooks are split by heading, with title, service and version kept as metadata. Changed text needs a new version, and old versions are kept but never searched.
 2. The search words are the incident report and the headline of each unusual metric or log line. With the report alone, the three runbooks needed in testing came 10th, 6th and 4th of 11, because customers and engineers use different words.
-3. PostgreSQL full-text search and pgvector each return candidates.
-4. Reciprocal Rank Fusion merges the two lists.
-5. The top results become evidence, with document version and section recorded.
+3. PostgreSQL full-text search ranks the sections.
+4. The top results become evidence, with document version and section recorded.
 
-PostgreSQL's text ranking is not BM25. If keyword search proves to be the weak point, a BM25 implementation becomes an experiment. Reranking is also an experiment and is not assumed to help. Phase 3 uses full-text search only, so step 4 arrives in Phase 4.
+**Vector search was planned and measured, and it is not used.** On 42 questions, keyword search had the needed runbook in the first three for 26, vector search for 31 and both together for 29. The rule written beforehand asked for six more and no lost incidents. Vector search was much better for questions in other words and much worse for incidents, which is what Sentinel searches for. [The comparison](evals/retrieval/README.md) explains it. So no embedding is stored. The database image still contains pgvector, and nothing uses it.
+
+PostgreSQL's text ranking is not BM25. A BM25 implementation and reranking are possible experiments, and neither is assumed to help.
 
 ## 9. Database
 
@@ -370,6 +375,7 @@ erDiagram
         int input_tokens
         int output_tokens
         int milliseconds
+        numeric cost_usd
         text refused
     }
     EVIDENCE {
@@ -446,7 +452,6 @@ erDiagram
         text heading
         text content
         tsvector search_text
-        vector embedding
     }
     AUDIT_LOG {
         bigint id PK
@@ -492,7 +497,7 @@ erDiagram
 - No transaction stays open during a model or network call. Results are saved after each step.
 - An execution is recorded as started before the action is called. If the process dies midway, the record shows an unknown outcome for a human to check, and the action is not repeated blindly.
 
-**Immutable records.** `incident_events`, `evidence`, `approvals`, `verifications` and `audit_log` are insert-only. A database trigger rejects updates and deletions. `incident_events` tells the story of one incident. `audit_log` covers security-relevant activity across the system, including logins and simulation launches.
+**Immutable records.** `incident_events`, `evidence`, `approvals`, `verifications` and `audit_log` are insert-only for the code: a database trigger rejects updates and deletions. It is a guard against mistakes and not against an intruder. The platform has one database login, which owns the tables, so it could remove the trigger or empty a table with `TRUNCATE`. `incident_events` tells the story of one incident. `audit_log` covers security-relevant activity across the system, including logins, approvals and repairs.
 
 **Retention.** Incidents and audit records are kept. Evidence stores short excerpts, not whole logs. Prometheus and Loki keep about 7 days of raw data. Prompts and responses are not stored by default. Only token counts, timing and structured results are kept.
 
@@ -513,9 +518,9 @@ flowchart LR
 ```
 
 - The workflow reads evidence through one interface with a live and a recorded implementation. Recorded runs need no containers and give every configuration identical evidence.
-- Recording has a limit. If the model asks for something that was not recorded, it receives "no data". Recordings will therefore be broad, and such misses will be counted.
-- Cases are divided equally into development and held-out sets. The held-out set includes a cause that is absent from development and is run only for final results.
-- Baselines: a rules-only diagnosis, a model with the ticket alone, a model with retrieval, and the full workflow. If simple rules match the full workflow, that will be reported.
+- Recording has a limit. If the model asks for something that was not recorded, it receives "no data". Recordings are therefore broad, and such misses are counted. There were none.
+- Cases are divided equally into development and held-out sets. The held-out set includes a cause that is absent from development and was scored once, for the final result.
+- Baselines: a rules-only diagnosis, and the model without runbooks. A model with the report alone was planned and has not been run. [The results](docs/learning/phase-8-evaluation.md#what-the-held-out-cases-showed) include where simple rules do better.
 - Results include repeats, confidence intervals and the exact configuration.
 
 ## 11. Security
@@ -523,21 +528,34 @@ flowchart LR
 | Threat | Control |
 |---|---|
 | Harmful or wrong queries written by a model | Queries come from a fixed catalogue. Text taken from logs is quoted before it is used in one. |
-| Instructions hidden in logs or documents | Evidence is marked as data. Output must match a schema. Actions come only from the allowlist, and a human approves. |
+| Instructions hidden in logs, reports or documents | Evidence has labels, and text from outside cannot contain a copy of one or start a section of its own. That does not stop a sentence that persuades the model, so its answer must match a schema and cite real evidence, actions come only from the allowlist, and a human approves. |
+| One strange log line stops or fills every investigation | Each value, each line and the number of kinds are limited. A line that cannot be read is kept as text. |
 | Approving one action and running another | Hash of the exact request, rechecked at execution |
 | Replayed or stale approval | Expiry, and one execution per request enforced by the database |
 | Stolen or misused account | Argon2 password hashing, HTTP-only session cookies, three roles: viewer, operator, approver. Sessions are stored in the database, so signing out and role changes apply at once. |
-| Password guessing | Five failures for one email block it for 15 minutes. The same answer is given whether or not the account exists. |
+| Password guessing | Five failures for one email block it for 15 minutes, also when many guesses arrive at once. The same answer is given whether or not the account exists. |
+| A flood of sign-ins | Each check needs 64 MB, so four are done at a time. nginx lets five sign-ins through each second, and a short burst of ten. |
+| Hostile text in a report, a log line or an answer reaches someone's browser | The page shows text as text. HTML, links and pictures are left out of the written report. A Content Security Policy allows only the page's own scripts and no other address. |
 | Another website using a signed-in browser | `SameSite=Strict` cookie, and changes are refused when the browser's `Sec-Fetch-Site` label shows another origin |
-| An endpoint added without protection | A test checks every route in the app |
-| A repair service that is misused or has a bug | Fixed routes and no free-form input, a secret token, no published port, and a Redis user that can only delete the pause flag |
-| Private logs sent to a cloud provider | No external provider exists yet, and a model name that ends in `cloud` is refused. Later: off by default, redaction, every call recorded. |
-| Runaway cost or loops | The limits in section 3 |
-| Secrets in Git | `.env` ignored, `.env.example` with placeholders, secret scanning in CI |
+| An endpoint added without protection | A test checks every route in the app, and fails if a part of it is not an ordinary route. Only the health checks, signing in and out, and the description of the API are open. |
+| A repair service that is misused or has a bug | Fixed routes and no free-form input, a secret token, no published port, and a Redis user that can only delete the pause flag and the deployed settings, and ask for a restart |
+| Private logs sent to a cloud provider | Off by default, with a second switch. Passwords, keys, email addresses and phone numbers that have a recognisable shape are removed first. Names cannot be found. Every question is recorded with its cost, and one without an answer with the most that it can have cost. An Ollama model whose name ends in `cloud` is always refused, and so is an Ollama address outside this computer and its own network. |
+| Runaway cost or loops | The limits in section 3, checked before each question with a generous estimate of its size. They are for one investigation. There is no limit for a day yet. |
+| Secrets in Git | `.env` is ignored. `.env.example` has empty passwords, and nothing starts without them. CI searches every commit. |
+| Secrets in logs | Settings that are secret hide their value. Errors are logged without the variables of the functions that were running. |
 | Faults reaching the host | No Docker socket, no privileged containers, memory and CPU limits, separate network |
-| Vulnerable dependencies | Lock files and automated checks |
+| A program that has been taken over | The platform's own containers run without any rights, cannot change their files, and have limits for memory, processes and CPU. The databases have limits only in the simulated company. |
+| Vulnerable dependencies | Lock files. CI compares them with lists of known weaknesses for each change and every week. |
 
-**Known limitations.** Checking a password uses about 64 MB, and nothing limits how many are checked at once across different emails. That needs a limit before the API is open to a network. Accounts cannot be disabled yet.
+**Known limitations.** All of these matter more as soon as the platform is open to a network.
+
+- Anyone who knows a person's email can keep them from signing in, with five wrong guesses every 15 minutes. Someone who is signed in already is not affected.
+- Docker gives all visitors the same address, so the limit on sign-ins is one limit for everybody. Port 8000 goes past nginx and has no such limit. It listens on this computer only.
+- Accounts cannot be disabled yet.
+- Every signed-in person can read every incident. That is a decision, because the company is small.
+- The list of events of one incident has no pages, so an operator could make it very long.
+- A local Ollama model can be a copy of a cloud model under another name. Setting `OLLAMA_NO_CLOUD=1` where Ollama runs is the only complete switch.
+- Loki refuses to count more than 500 kinds of line. A service that invents a new event name for each line would stop investigations. Event names are fixed in this code.
 
 The code that calls the model and the code that executes approved actions run in the same worker process. This suits a demonstration. A production system would separate them so that the model-facing process holds no operational credentials.
 
@@ -570,7 +588,7 @@ sentinel-ai/
 ├── scenarios/                   Fault definitions and answers
 ├── knowledge/                   Runbooks and articles
 ├── evals/                       Cases, answers, recordings, runner, scorer, results
-├── frontend/
+├── frontend/                    Web page, its nginx settings, and browser tests in e2e/
 ├── docs/                        Decision records and guides
 └── .github/workflows/
 ```

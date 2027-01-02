@@ -1,0 +1,179 @@
+# Questions with known answers, for comparing ways to search the runbooks. Claude wrote them on
+# 31 December 2026, before any of them was searched. No second person has checked them.
+#
+# question  what somebody types
+# words     "same" if it uses the runbook's own words, and "other" if it does not. Half are of each
+#           kind, because keyword search is good at the first and vector search at the second.
+# runbook   the one that answers it
+# section   the heading of the part that answers it
+#
+# Each current runbook has two, except notifier-emails-stopped and bookings-api-first-aid. Their
+# advice often does not work, so nobody needs them. The seven development cases with a fault are searched as well. See ../compare_searches.py.
+
+[[questions]]
+question = "How long does the API wait before it logs address_lookup_timeout?"
+words = "same"
+runbook = "address-lookup-supplier"
+section = "What we can see"
+
+[[questions]]
+question = "The other firm that checks suburbs for us is down. Who do we ring?"
+words = "other"
+runbook = "address-lookup-supplier"
+section = "What we can do"
+
+[[questions]]
+question = "What does a restart of the bookings API not change?"
+words = "same"
+runbook = "bookings-api-restarting"
+section = "What a restart does not change"
+
+[[questions]]
+question = "I turned it off and on again and it is healthy. How long until I can be sure?"
+words = "other"
+runbook = "bookings-api-restarting"
+section = "Checking that it worked"
+
+[[questions]]
+question = "Roll back the settings of the bookings API"
+words = "same"
+runbook = "bookings-api-settings"
+section = "Rolling back"
+
+[[questions]]
+question = "Somebody typed a wrong number into production this morning. How do I undo it?"
+words = "other"
+runbook = "bookings-api-settings"
+section = "Rolling back"
+
+[[questions]]
+question = "What does a normal request_finished line look like for the bookings API?"
+words = "same"
+runbook = "bookings-api-overview"
+section = "Normal behaviour"
+
+[[questions]]
+question = "Someone got an error when booking, but their parcel shows up on the website. Will they still get an email?"
+words = "other"
+runbook = "bookings-api-overview"
+section = "If the queue cannot be reached"
+
+[[questions]]
+question = "Requests are waiting because no database connections are free"
+words = "same"
+runbook = "bookings-api-slow"
+section = "Database connections"
+
+[[questions]]
+question = "Is an HTTP 422 our mistake or the sender's?"
+words = "other"
+runbook = "bookings-api-slow"
+section = "Requests that fail"
+
+[[questions]]
+question = "How many customers must mention the same problem before we report an incident?"
+words = "same"
+runbook = "customer-replies"
+section = "When to report an incident"
+
+[[questions]]
+question = "What do I say on the phone to someone who is worried that nothing came?"
+words = "other"
+runbook = "customer-replies"
+section = "Suggested reply"
+
+[[questions]]
+question = "Checking last night's backup"
+words = "same"
+runbook = "database-backups"
+section = "Checking last night's backup"
+
+[[questions]]
+question = "Some rows were deleted by accident. How do we get yesterday's data back?"
+words = "other"
+runbook = "database-backups"
+section = "Restoring"
+
+[[questions]]
+question = "The label printer does not respond"
+words = "same"
+runbook = "depot-label-printers"
+section = "Printer does not respond"
+
+[[questions]]
+question = "The stickers come out too light to read"
+words = "other"
+runbook = "depot-label-printers"
+section = "Blank or faint labels"
+
+[[questions]]
+question = "notification_failed with one message_id repeated"
+words = "same"
+runbook = "notifier-bad-messages"
+section = "Finding the message"
+
+[[questions]]
+question = "One broken item is blocking everyone behind it. How do I take it out safely?"
+words = "other"
+runbook = "notifier-bad-messages"
+section = "Setting it aside"
+
+[[questions]]
+question = "Estimate when the queue will clear after a busy period"
+words = "same"
+runbook = "notifier-capacity"
+section = "Estimating when the queue will clear"
+
+[[questions]]
+question = "We have a big sale tomorrow. Can we run two senders side by side to keep up?"
+words = "other"
+runbook = "notifier-capacity"
+section = "Adding capacity"
+
+[[questions]]
+question = "Is an occasional mail_provider_retry warning normal?"
+words = "same"
+runbook = "notifier-overview"
+section = "Normal behaviour"
+
+[[questions]]
+question = "How quickly should people get their confirmation on an ordinary day?"
+words = "other"
+runbook = "notifier-overview"
+section = "Normal behaviour"
+
+[[questions]]
+question = "Find out who paused the worker before resuming"
+words = "same"
+runbook = "notifier-pausing"
+section = "Before resuming"
+
+[[questions]]
+question = "Somebody switched sending off for maintenance. How do I switch it back on?"
+words = "other"
+runbook = "notifier-pausing"
+section = "Resuming"
+
+[[questions]]
+question = "Redis memory is full and new messages are refused"
+words = "same"
+runbook = "redis-memory"
+section = "When memory runs out"
+
+[[questions]]
+question = "Can I reboot the queue server to get rid of the backlog?"
+words = "other"
+runbook = "redis-memory"
+section = "Never restart Redis to clear a problem"
+
+[[questions]]
+question = "The tracking page does not load"
+words = "same"
+runbook = "website-tracking-page"
+section = "A page that does not load"
+
+[[questions]]
+question = "A customer entered their code and the site says it does not exist"
+words = "other"
+runbook = "website-tracking-page"
+section = "A number that is not found"

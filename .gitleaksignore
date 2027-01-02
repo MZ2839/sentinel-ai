@@ -1,0 +1,2 @@
+# A made-up value in the test that proves that secrets stay out of the log.
+fbcd1fbf4ebb4ec4a3535088d979823c7003ab0c:backend/tests/unit/test_logging.py:generic-api-key:18

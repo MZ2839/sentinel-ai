@@ -40,6 +40,9 @@ def create_user(session: Session, data: UserCreate) -> User:
 def log_in(session: Session, data: LoginRequest) -> tuple[User, str]:
     """Return the user and a new session token. The token is not stored and cannot be recovered."""
     email = data.email
+    # One attempt at a time for each email, until the commit. Otherwise many guesses sent at the
+    # same moment would all be allowed before the first failure has been counted.
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(email, 0))))
     if _recent_failures(session, email) >= MAX_FAILED_LOGINS:
         raise TooManyAttemptsError("Too many failed logins. Wait 15 minutes and try again.")
 

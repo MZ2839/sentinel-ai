@@ -8,21 +8,21 @@ import json
 import re
 import time
 from collections.abc import Callable, Sequence
+from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+from sentinel.core.errors import ModelUnavailableError
 from sentinel.evidence.items import EvidenceItem, EvidenceKind, label
 from sentinel.investigations.causes import MEANINGS, Cause
+from sentinel.investigations.limits import DEFAULT_LIMITS, Limits, Spending
 from sentinel.llm.provider import ModelProvider, ModelReply
 
 # Raise this whenever the words below change, so that results can be compared fairly.
 PROMPT_VERSION = 2
-MAX_ATTEMPTS = 3
 MAX_EXPLANATION_LENGTH = 1_500
-# Too little time for any answer, so asking again would only waste it.
-MIN_SECONDS = 5.0
 
 SYSTEM_PROMPT = """\
 You find the cause of faults in a company's computer systems. You are given a report from a person \
@@ -69,13 +69,14 @@ class Outcome(StrEnum):
 
 
 class Attempt(NamedTuple):
-    """What one call to the model cost, and why its answer was refused if it was."""
+    """What one call to the model cost, and why there was no usable answer if there was none."""
 
     model: str
     prompt_version: int
     input_tokens: int
     output_tokens: int
     milliseconds: int
+    cost_usd: Decimal  # an estimate from the price list. A local model costs nothing.
     refused: str | None
 
 
@@ -85,43 +86,66 @@ def diagnose(
     items: Sequence[EvidenceItem],
     seconds_left: Callable[[], float],
     record: Callable[[Attempt], None],
+    limits: Limits = DEFAULT_LIMITS,
 ) -> Answer | None:
-    """Return an answer that passed every check, or None if there was none in time."""
+    """Return an answer that passed every check, or None if the model never gave one.
+
+    Raise LimitReachedError before a question that could go past a limit.
+    """
     prompt = build_prompt(report, items)
     correction = ""
-    for _ in range(MAX_ATTEMPTS):
-        seconds = seconds_left()
-        if seconds < MIN_SECONDS:
-            return None
-        began = time.monotonic()
-        reply = model.ask(SYSTEM_PROMPT, prompt + correction, Answer.model_json_schema(), seconds)
+    spending = Spending(model, limits, seconds_left)
+
+    def save(reply: ModelReply, began: float, cost: Decimal, refused: str | None) -> None:
         milliseconds = round((time.monotonic() - began) * 1000)
+        tokens = reply.input_tokens, reply.output_tokens
+        record(Attempt(model.model, PROMPT_VERSION, *tokens, milliseconds, cost, refused))
+
+    for _ in range(limits.questions):
+        seconds = spending.allow(SYSTEM_PROMPT, prompt, correction)
+        began = time.monotonic()
+        try:
+            reply = model.ask(
+                SYSTEM_PROMPT, prompt + correction, Answer.model_json_schema(), seconds
+            )
+        except ModelUnavailableError as error:
+            # It may have been answered too late, and that can still be on the bill.
+            save(ModelReply("", False, 0, 0), began, spending.unanswered(), str(error))
+            raise
         answer, problems = check(reply, items)
         refused = " ".join(problems) or None
-        record(
-            Attempt(
-                model.model,
-                PROMPT_VERSION,
-                reply.input_tokens,
-                reply.output_tokens,
-                milliseconds,
-                refused,
-            )
-        )
+        save(reply, began, spending.add(reply), refused)
         if refused is None:
             return answer
         correction = f"\n\nYour last answer was refused. {refused} Answer again."
     return None
 
 
+def _without_labels(text: str) -> str:
+    """Our labels are in square brackets, so text from anywhere else may not have them there."""
+    return re.sub(r"\[(E[0-9]+)\]", r"(\1)", text)
+
+
+def _as_plain_text(report: str) -> str:
+    """Anyone can paste text into a report. None of it may look like the next part of the question.
+
+    This stops a copy of our own format. It cannot stop a sentence that tries to persuade, which is
+    why the answer is checked and a person decides.
+    """
+    lines = _without_labels(report).splitlines()
+    return "\n".join(re.sub(r"^(\s*)#", r"\1\\#", line) for line in lines)
+
+
 def build_prompt(report: str, items: Sequence[EvidenceItem]) -> str:
     evidence = "\n\n".join(
-        f"[{label(number)}] {item.kind}{', unusual' if item.unusual else ''}\n{item.content}"
+        f"[{label(number)}] {item.kind}{', unusual' if item.unusual else ''}"
+        f"\n{_without_labels(item.content)}"
         for number, item in enumerate(items, start=1)
     )
     causes = "\n".join(f"- {cause}: {meaning}" for cause, meaning in MEANINGS.items())
     return (
-        f"# Report\n\n{report}\n\n# Evidence\n\n{evidence}\n\n# Causes to choose from\n\n{causes}"
+        f"# Report\n\n{_as_plain_text(report)}\n\n# Evidence\n\n{evidence}"
+        f"\n\n# Causes to choose from\n\n{causes}"
         f"\n\n# Answer\n\nAnswer in JSON that matches this schema:\n"
         f"{json.dumps(Answer.model_json_schema())}"
     )

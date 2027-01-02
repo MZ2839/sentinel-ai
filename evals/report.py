@@ -6,10 +6,11 @@ from statistics import median
 from typing import Any
 
 from evals.cases import Label
-from evals.scoring import Configuration, Run, compare, right_cases, score
+from evals.scoring import Configuration, Run, compare, right_cases, rules_first, score
 
 
 def describe(about: Mapping[str, Any], runs: Sequence[Run], labels: Mapping[str, Label]) -> str:
+    runs = [*runs, *rules_first(runs)]
     by_configuration = {
         configuration: found
         for configuration in Configuration
@@ -67,7 +68,11 @@ def describe(about: Mapping[str, Any], runs: Sequence[Run], labels: Mapping[str,
                 cells = [f"full and {name}", pair.only_first, pair.only_second]
                 lines.append(f"| {' | '.join(map(str, cells))} | {pair.p_value:.2f} |")
 
-    if misses := sum(run.misses for run in runs):
+    # These two are about the questions that were really asked.
+    asked = [run for run in runs if run.configuration is not Configuration.RULES_FIRST]
+    if cost := sum(run.cost_usd for run in asked):
+        lines += ["", f"Estimated cost of all answers: US${cost:.2f}."]
+    if misses := sum(run.misses for run in asked):
         lines += ["", f"**Evidence was asked for {misses} times that is not in the recordings.**"]
     return "\n".join(lines) + "\n"
 

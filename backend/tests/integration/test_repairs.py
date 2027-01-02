@@ -1,6 +1,8 @@
 """Carries out approved repairs with a stand-in for the operations service, and measures them."""
 
+import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -17,7 +19,7 @@ from sentinel.core.errors import EvidenceSourceError, RepairNotDoneError, Repair
 from sentinel.evidence.catalogue import Metric, Service
 from sentinel.evidence.sources import EventCount, LogLine, Period, Point
 from sentinel.remediation.catalogue import Action
-from sentinel.remediation.checks import FIRST_CHECK, STEP, TIME_LIMIT
+from sentinel.remediation.checks import STEP, TIME_LIMIT, first_check
 from sentinel.remediation.models import RemediationExecution, RemediationRequest
 from sentinel.remediation.run import measure_repairs, repair_next
 from sentinel.remediation.service import (
@@ -26,6 +28,8 @@ from sentinel.remediation.service import (
     give_up_on_interrupted,
     record_done,
 )
+
+FIRST_CHECK = first_check(Action.RESUME_WORKER)
 
 pytestmark = pytest.mark.integration
 
@@ -125,8 +129,18 @@ def test_an_approved_repair_is_carried_out_once_and_resolved_by_measurements(
     assert measure_repairs(session_factory, FakeMetrics(), lambda: at + FIRST_CHECK)
     assert status(approver, approved) == "resolved"
     assert read(approver, approved)["execution"]["verifications"] == [
-        {"check_key": "emails_are_sent", "observed": [9, 9, 9, 9], "passed": True},
-        {"check_key": "queue_drains", "observed": [200, 150, 100, 50], "passed": True},
+        {
+            "check_key": "emails_are_sent",
+            "observed": [9, 9, 9, 9],
+            "passed": True,
+            "title": "Emails are being sent",
+        },
+        {
+            "check_key": "queue_drains",
+            "observed": [200, 150, 100, 50],
+            "passed": True,
+            "title": "The queue is short or shrinking",
+        },
     ]
     assert not measure_repairs(session_factory, FakeMetrics(), lambda: at + FIRST_CHECK)
 
@@ -387,6 +401,40 @@ def test_two_workers_never_carry_out_the_same_repair(
         other_worker.execute(text("SELECT id FROM remediation_executions FOR UPDATE"))
         assert not repair_next(session_factory, operations)
     assert operations.asked == []
+
+
+def test_a_result_that_arrives_while_the_worker_is_given_up_on_is_dropped(
+    approver: TestClient, approved: UUID, engine: Engine, session_factory: sessionmaker[Session]
+) -> None:
+    """The slow worker has read "started" already, and has to look again once it may continue."""
+    with session_factory() as session:
+        repair = claim_next(session, utc_now())
+        assert repair is not None
+
+    def record() -> bool:
+        with session_factory() as session:
+            return record_done(session, repair, changed=True)
+
+    with ThreadPoolExecutor(1) as pool, engine.connect() as other_worker:
+        other_worker.execute(text("SELECT id FROM incidents FOR UPDATE"))
+        late = pool.submit(record)
+        wait_until_blocked(engine)
+        other_worker.execute(
+            text("UPDATE remediation_executions SET status = 'unknown', finished_at = now()")
+        )
+        other_worker.commit()
+        assert not late.result(timeout=10)
+    assert read(approver, approved)["execution"]["status"] == "unknown"
+
+
+def wait_until_blocked(engine: Engine) -> None:
+    waiting = text("SELECT count(*) FROM pg_locks WHERE NOT granted")
+    for _ in range(200):
+        with engine.connect() as connection:
+            if connection.scalar(waiting):
+                return
+        time.sleep(0.02)
+    raise AssertionError("Nothing is waiting for the lock.")
 
 
 def test_people_cannot_interfere_while_a_repair_is_running(

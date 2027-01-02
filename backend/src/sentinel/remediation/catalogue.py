@@ -14,6 +14,8 @@ from sentinel.investigations.causes import Cause
 
 class Action(StrEnum):
     RESUME_WORKER = "resume_worker"
+    RESTART_API = "restart_api"
+    ROLL_BACK_CONFIGURATION = "roll_back_configuration"
 
 
 class ActionDefinition(NamedTuple):
@@ -29,10 +31,26 @@ ACTIONS: Mapping[Action, ActionDefinition] = {
         " Nothing is deleted. If the worker is not paused, nothing changes.",
         Service.NOTIFIER_WORKER,
     ),
+    Action.RESTART_API: ActionDefinition(
+        "Restart the bookings API",
+        "Stops the API and starts it again, which returns all of its database connections."
+        " For a few seconds nobody can book or track a parcel. Whatever used up the connections"
+        " is not repaired, so this can happen again.",
+        Service.PARCELS_API,
+    ),
+    Action.ROLL_BACK_CONFIGURATION: ActionDefinition(
+        "Roll back the settings of the bookings API",
+        "Removes the settings that were deployed last, so that the standard ones apply again within"
+        " seconds. Every setting in that deployment is undone, also those that were right."
+        " If nothing was deployed, nothing changes.",
+        Service.PARCELS_API,
+    ),
 }
 
 REPAIRS: Mapping[Cause, Action] = {
     Cause.WORKER_PAUSED: Action.RESUME_WORKER,
+    Cause.DATABASE_CONNECTIONS_EXHAUSTED: Action.RESTART_API,
+    Cause.BAD_CONFIGURATION: Action.ROLL_BACK_CONFIGURATION,
 }
 
 

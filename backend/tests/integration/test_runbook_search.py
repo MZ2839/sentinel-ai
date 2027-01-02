@@ -31,6 +31,9 @@ NEEDED = {
     "kp-q1": "notifier-pausing",
     "kp-q2": "notifier-bad-messages",
     "kp-q3": "notifier-capacity",
+    "kp-a1": "bookings-api-restarting",
+    "kp-a2": "address-lookup-supplier",
+    "kp-a3": "bookings-api-settings",
 }
 UNRELATED = {"database-backups", "depot-label-printers", "website-tracking-page"}
 
@@ -49,7 +52,17 @@ def runbooks_for(session: Session, scenario: str) -> list[EvidenceItem]:
     return collect_runbooks(session, f"{ticket['title']}\n{ticket['description']}", evidence)
 
 
-@pytest.mark.parametrize(("scenario", "runbook"), NEEDED.items())
+# The right page is about 7th of 16, and six are returned. Changing the page or the search to
+# correct this would be cheating, because this fault is only in the held-out half of the
+# evaluation. "strict" makes the test fail as soon as the page is found, so this note cannot
+# become out of date.
+MISSED = pytest.mark.xfail(strict=True, reason="keyword search ranks the needed page too low")
+
+
+@pytest.mark.parametrize(
+    ("scenario", "runbook"),
+    [pytest.param(*pair, marks=MISSED if pair[0] == "kp-a3" else ()) for pair in NEEDED.items()],
+)
 def test_the_runbook_that_is_needed_is_found(session: Session, scenario: str, runbook: str) -> None:
     found = [item.source_ref for item in runbooks_for(session, scenario)]
     assert any(reference.startswith(f"Runbook: {runbook}, version ") for reference in found), found

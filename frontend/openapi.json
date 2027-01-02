@@ -1,0 +1,2100 @@
+{
+ "components": {
+  "schemas": {
+   "Actor": {
+    "enum": [
+     "operator",
+     "system"
+    ],
+    "title": "Actor",
+    "type": "string"
+   },
+   "ApprovalOut": {
+    "properties": {
+     "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+     },
+     "decider": {
+      "$ref": "#/components/schemas/PersonOut"
+     },
+     "decision": {
+      "$ref": "#/components/schemas/Decision"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "request_hash": {
+      "title": "Request Hash",
+      "type": "string"
+     }
+    },
+    "required": [
+     "decision",
+     "decider",
+     "request_hash",
+     "note",
+     "decided_at"
+    ],
+    "title": "ApprovalOut",
+    "type": "object"
+   },
+   "Category": {
+    "enum": [
+     "availability",
+     "performance",
+     "errors",
+     "capacity",
+     "configuration",
+     "other"
+    ],
+    "title": "Category",
+    "type": "string"
+   },
+   "Decision": {
+    "enum": [
+     "approved",
+     "rejected"
+    ],
+    "title": "Decision",
+    "type": "string"
+   },
+   "DecisionRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "decision": {
+      "$ref": "#/components/schemas/Decision"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "minLength": 1,
+        "pattern": "^[^\\x00]*$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "request_hash": {
+      "description": "The `request_hash` of the request that you read. It proves what you agreed to.",
+      "title": "Request Hash",
+      "type": "string"
+     }
+    },
+    "required": [
+     "decision",
+     "request_hash"
+    ],
+    "title": "DecisionRequest",
+    "type": "object"
+   },
+   "EndReason": {
+    "description": "Why an investigation failed.",
+    "enum": [
+     "evidence_source_unavailable",
+     "model_unavailable",
+     "answer_refused",
+     "limit_reached",
+     "interrupted",
+     "internal_error"
+    ],
+    "title": "EndReason",
+    "type": "string"
+   },
+   "EventType": {
+    "enum": [
+     "created",
+     "updated",
+     "status_changed",
+     "investigation_started",
+     "investigation_finished",
+     "repair_suggested",
+     "repair_approved",
+     "repair_rejected",
+     "repair_expired",
+     "repair_finished",
+     "repair_measured"
+    ],
+    "title": "EventType",
+    "type": "string"
+   },
+   "EvidenceKind": {
+    "enum": [
+     "metric",
+     "log",
+     "runbook"
+    ],
+    "title": "EvidenceKind",
+    "type": "string"
+   },
+   "EvidenceOut": {
+    "properties": {
+     "content": {
+      "title": "Content",
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/EvidenceKind"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "source_ref": {
+      "title": "Source Ref",
+      "type": "string"
+     },
+     "unusual": {
+      "title": "Unusual",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "label",
+     "kind",
+     "source_ref",
+     "content",
+     "unusual"
+    ],
+    "title": "EvidenceOut",
+    "type": "object"
+   },
+   "ExecutionOut": {
+    "properties": {
+     "changed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Changed"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ExecutionStatus"
+     },
+     "verifications": {
+      "items": {
+       "$ref": "#/components/schemas/VerificationOut"
+      },
+      "title": "Verifications",
+      "type": "array"
+     }
+    },
+    "required": [
+     "status",
+     "changed",
+     "detail",
+     "started_at",
+     "finished_at",
+     "verifications"
+    ],
+    "title": "ExecutionOut",
+    "type": "object"
+   },
+   "ExecutionStatus": {
+    "enum": [
+     "queued",
+     "refused",
+     "started",
+     "done",
+     "failed",
+     "unknown"
+    ],
+    "title": "ExecutionStatus",
+    "type": "string"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "HypothesisOut": {
+    "properties": {
+     "cause": {
+      "title": "Cause",
+      "type": "string"
+     },
+     "contradicts": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Contradicts",
+      "type": "array"
+     },
+     "explanation": {
+      "title": "Explanation",
+      "type": "string"
+     },
+     "meaning": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "None for a cause that has left the list since.",
+      "readOnly": true,
+      "title": "Meaning"
+     },
+     "supports": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Supports",
+      "type": "array"
+     }
+    },
+    "required": [
+     "cause",
+     "explanation",
+     "supports",
+     "contradicts",
+     "meaning"
+    ],
+    "title": "HypothesisOut",
+    "type": "object"
+   },
+   "IncidentCreate": {
+    "additionalProperties": false,
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Category"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "description": {
+      "maxLength": 10000,
+      "minLength": 1,
+      "pattern": "^[^\\x00]*$",
+      "title": "Description",
+      "type": "string"
+     },
+     "service": {
+      "anyOf": [
+       {
+        "pattern": "^[a-z0-9-]{1,64}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service"
+     },
+     "severity": {
+      "$ref": "#/components/schemas/Severity",
+      "default": "p3"
+     },
+     "title": {
+      "maxLength": 200,
+      "minLength": 3,
+      "pattern": "^[^\\x00]*$",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "description"
+    ],
+    "title": "IncidentCreate",
+    "type": "object"
+   },
+   "IncidentEventOut": {
+    "properties": {
+     "actor": {
+      "$ref": "#/components/schemas/Actor"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "event_type": {
+      "$ref": "#/components/schemas/EventType"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+     },
+     "user": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PersonOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "event_type",
+     "actor",
+     "user",
+     "payload",
+     "created_at"
+    ],
+    "title": "IncidentEventOut",
+    "type": "object"
+   },
+   "IncidentOut": {
+    "properties": {
+     "allowed_transitions": {
+      "items": {
+       "$ref": "#/components/schemas/IncidentStatus"
+      },
+      "title": "Allowed Transitions",
+      "type": "array"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Category"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "closed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closed At"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "opened_at": {
+      "format": "date-time",
+      "title": "Opened At",
+      "type": "string"
+     },
+     "reference": {
+      "title": "Reference",
+      "type": "string"
+     },
+     "reporter": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PersonOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "resolved_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved At"
+     },
+     "service": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ServiceOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "severity": {
+      "$ref": "#/components/schemas/Severity"
+     },
+     "status": {
+      "$ref": "#/components/schemas/IncidentStatus"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "reference",
+     "title",
+     "description",
+     "severity",
+     "status",
+     "category",
+     "service",
+     "reporter",
+     "version",
+     "opened_at",
+     "updated_at",
+     "resolved_at",
+     "closed_at",
+     "allowed_transitions"
+    ],
+    "title": "IncidentOut",
+    "type": "object"
+   },
+   "IncidentPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/IncidentOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "IncidentPage",
+    "type": "object"
+   },
+   "IncidentSort": {
+    "enum": [
+     "newest",
+     "oldest",
+     "severity"
+    ],
+    "title": "IncidentSort",
+    "type": "string"
+   },
+   "IncidentStatus": {
+    "enum": [
+     "open",
+     "investigating",
+     "awaiting_approval",
+     "remediating",
+     "verifying",
+     "resolved",
+     "escalated",
+     "closed"
+    ],
+    "title": "IncidentStatus",
+    "type": "string"
+   },
+   "IncidentUpdate": {
+    "additionalProperties": false,
+    "description": "Only the fields that are sent are changed. Sending null clears category or service.",
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Category"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "service": {
+      "anyOf": [
+       {
+        "pattern": "^[a-z0-9-]{1,64}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service"
+     },
+     "severity": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Severity"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "version": {
+      "description": "The version you last read",
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "IncidentUpdate",
+    "type": "object"
+   },
+   "InvestigationDetail": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     },
+     "end_reason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EndReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceOut"
+      },
+      "title": "Evidence",
+      "type": "array"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "hypotheses": {
+      "items": {
+       "$ref": "#/components/schemas/HypothesisOut"
+      },
+      "title": "Hypotheses",
+      "type": "array"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "incident_id": {
+      "format": "uuid",
+      "title": "Incident Id",
+      "type": "string"
+     },
+     "model_calls": {
+      "items": {
+       "$ref": "#/components/schemas/ModelCallOut"
+      },
+      "title": "Model Calls",
+      "type": "array"
+     },
+     "outcome": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Outcome"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "requester": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PersonOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "status": {
+      "$ref": "#/components/schemas/InvestigationStatus"
+     }
+    },
+    "required": [
+     "id",
+     "incident_id",
+     "status",
+     "end_reason",
+     "detail",
+     "outcome",
+     "requester",
+     "created_at",
+     "started_at",
+     "finished_at",
+     "hypotheses",
+     "model_calls",
+     "evidence"
+    ],
+    "title": "InvestigationDetail",
+    "type": "object"
+   },
+   "InvestigationOut": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     },
+     "end_reason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EndReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "incident_id": {
+      "format": "uuid",
+      "title": "Incident Id",
+      "type": "string"
+     },
+     "outcome": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Outcome"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "requester": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PersonOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "status": {
+      "$ref": "#/components/schemas/InvestigationStatus"
+     }
+    },
+    "required": [
+     "id",
+     "incident_id",
+     "status",
+     "end_reason",
+     "detail",
+     "outcome",
+     "requester",
+     "created_at",
+     "started_at",
+     "finished_at"
+    ],
+    "title": "InvestigationOut",
+    "type": "object"
+   },
+   "InvestigationStatus": {
+    "enum": [
+     "queued",
+     "running",
+     "completed",
+     "failed"
+    ],
+    "title": "InvestigationStatus",
+    "type": "string"
+   },
+   "LoginRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "email": {
+      "maxLength": 254,
+      "pattern": "^[^@\\s\\x00]+@[^@\\s\\x00]+$",
+      "title": "Email",
+      "type": "string"
+     },
+     "password": {
+      "format": "password",
+      "maxLength": 128,
+      "title": "Password",
+      "type": "string",
+      "writeOnly": true
+     }
+    },
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "LoginRequest",
+    "type": "object"
+   },
+   "ModelCallOut": {
+    "properties": {
+     "cost_usd": {
+      "title": "Cost Usd",
+      "type": "number"
+     },
+     "input_tokens": {
+      "title": "Input Tokens",
+      "type": "integer"
+     },
+     "milliseconds": {
+      "title": "Milliseconds",
+      "type": "integer"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "output_tokens": {
+      "title": "Output Tokens",
+      "type": "integer"
+     },
+     "prompt_version": {
+      "title": "Prompt Version",
+      "type": "integer"
+     },
+     "refused": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Refused"
+     }
+    },
+    "required": [
+     "model",
+     "prompt_version",
+     "input_tokens",
+     "output_tokens",
+     "milliseconds",
+     "cost_usd",
+     "refused"
+    ],
+    "title": "ModelCallOut",
+    "type": "object"
+   },
+   "Outcome": {
+    "description": "What the rules made of an answer. The model's own confidence is never asked for.",
+    "enum": [
+     "supported",
+     "unsupported",
+     "unknown"
+    ],
+    "title": "Outcome",
+    "type": "string"
+   },
+   "PersonOut": {
+    "description": "Names only. Email addresses are not needed to read a timeline.",
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "PersonOut",
+    "type": "object"
+   },
+   "RemediationOut": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "approval": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ApprovalOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "effect": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effect"
+     },
+     "execution": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ExecutionOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "incident_id": {
+      "format": "uuid",
+      "title": "Incident Id",
+      "type": "string"
+     },
+     "investigation_id": {
+      "format": "uuid",
+      "title": "Investigation Id",
+      "type": "string"
+     },
+     "parameters": {
+      "additionalProperties": true,
+      "title": "Parameters",
+      "type": "object"
+     },
+     "request_hash": {
+      "title": "Request Hash",
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/RequestStatus"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "incident_id",
+     "investigation_id",
+     "action",
+     "title",
+     "effect",
+     "target",
+     "parameters",
+     "request_hash",
+     "status",
+     "created_at",
+     "expires_at",
+     "approval",
+     "execution"
+    ],
+    "title": "RemediationOut",
+    "type": "object"
+   },
+   "RequestStatus": {
+    "enum": [
+     "pending",
+     "approved",
+     "rejected",
+     "expired",
+     "withdrawn"
+    ],
+    "title": "RequestStatus",
+    "type": "string"
+   },
+   "Role": {
+    "enum": [
+     "viewer",
+     "operator",
+     "approver"
+    ],
+    "title": "Role",
+    "type": "string"
+   },
+   "ServiceOut": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     }
+    },
+    "required": [
+     "slug",
+     "name"
+    ],
+    "title": "ServiceOut",
+    "type": "object"
+   },
+   "Severity": {
+    "enum": [
+     "p1",
+     "p2",
+     "p3",
+     "p4"
+    ],
+    "title": "Severity",
+    "type": "string"
+   },
+   "TransitionRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "minLength": 1,
+        "pattern": "^[^\\x00]*$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "status": {
+      "$ref": "#/components/schemas/IncidentStatus"
+     },
+     "version": {
+      "description": "The version you last read",
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "status"
+    ],
+    "title": "TransitionRequest",
+    "type": "object"
+   },
+   "UserOut": {
+    "properties": {
+     "email": {
+      "title": "Email",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "role": {
+      "$ref": "#/components/schemas/Role"
+     }
+    },
+    "required": [
+     "id",
+     "email",
+     "name",
+     "role"
+    ],
+    "title": "UserOut",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   },
+   "VerificationOut": {
+    "properties": {
+     "check_key": {
+      "title": "Check Key",
+      "type": "string"
+     },
+     "observed": {
+      "items": {
+       "type": "number"
+      },
+      "title": "Observed",
+      "type": "array"
+     },
+     "passed": {
+      "title": "Passed",
+      "type": "boolean"
+     },
+     "title": {
+      "description": "The key itself for a check that has left the catalogue since.",
+      "readOnly": true,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "check_key",
+     "observed",
+     "passed",
+     "title"
+    ],
+    "title": "VerificationOut",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "title": "Sentinel AI",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/v1/auth/login": {
+   "post": {
+    "operationId": "log_in_api_v1_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Log In",
+    "tags": [
+     "login"
+    ]
+   }
+  },
+  "/api/v1/auth/logout": {
+   "post": {
+    "operationId": "log_out_api_v1_auth_logout_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Log Out",
+    "tags": [
+     "login"
+    ]
+   }
+  },
+  "/api/v1/auth/me": {
+   "get": {
+    "operationId": "who_am_i_api_v1_auth_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Who Am I",
+    "tags": [
+     "login"
+    ]
+   }
+  },
+  "/api/v1/incidents": {
+   "get": {
+    "operationId": "list_incidents_api_v1_incidents_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "default": [],
+       "items": {
+        "$ref": "#/components/schemas/IncidentStatus"
+       },
+       "title": "Status",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "severity",
+      "required": false,
+      "schema": {
+       "default": [],
+       "items": {
+        "$ref": "#/components/schemas/Severity"
+       },
+       "title": "Severity",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "service",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[a-z0-9-]{1,64}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Service"
+      }
+     },
+     {
+      "in": "query",
+      "name": "search",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "pattern": "^[^\\x00]*$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Search"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/IncidentSort",
+       "default": "newest"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 25,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IncidentPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Incidents",
+    "tags": [
+     "incidents"
+    ]
+   },
+   "post": {
+    "operationId": "create_incident_api_v1_incidents_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IncidentCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IncidentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Incident",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/api/v1/incidents/{incident_id}": {
+   "get": {
+    "operationId": "get_incident_api_v1_incidents__incident_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "incident_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Incident Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IncidentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Incident",
+    "tags": [
+     "incidents"
+    ]
+   },
+   "patch": {
+    "operationId": "update_incident_api_v1_incidents__incident_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "incident_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Incident Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IncidentUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IncidentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Incident",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/api/v1/incidents/{incident_id}/events": {
+   "get": {
+    "operationId": "list_events_api_v1_incidents__incident_id__events_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "incident_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Incident Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/IncidentEventOut"
+         },
+         "title": "Response List Events Api V1 Incidents  Incident Id  Events Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Events",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/api/v1/incidents/{incident_id}/investigations": {
+   "get": {
+    "operationId": "list_investigations_api_v1_incidents__incident_id__investigations_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "incident_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Incident Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/InvestigationOut"
+         },
+         "title": "Response List Investigations Api V1 Incidents  Incident Id  Investigations Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Investigations",
+    "tags": [
+     "incidents"
+    ]
+   },
+   "post": {
+    "description": "Queue an investigation. It is not finished when this returns, so read it again later.",
+    "operationId": "start_investigation_api_v1_incidents__incident_id__investigations_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "incident_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Incident Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvestigationOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Start Investigation",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/api/v1/incidents/{incident_id}/remediations": {
+   "get": {
+    "operationId": "list_remediations_api_v1_incidents__incident_id__remediations_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "incident_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Incident Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RemediationOut"
+         },
+         "title": "Response List Remediations Api V1 Incidents  Incident Id  Remediations Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Remediations",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/api/v1/incidents/{incident_id}/report": {
+   "get": {
+    "description": "A written report in Markdown. It can be read at any time, also before the end.",
+    "operationId": "get_report_api_v1_incidents__incident_id__report_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "incident_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Incident Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Report",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/api/v1/incidents/{incident_id}/transitions": {
+   "post": {
+    "operationId": "transition_incident_api_v1_incidents__incident_id__transitions_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "incident_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Incident Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TransitionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IncidentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Transition Incident",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/api/v1/investigations/{investigation_id}": {
+   "get": {
+    "operationId": "get_investigation_api_v1_investigations__investigation_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "investigation_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Investigation Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvestigationDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Investigation",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/api/v1/remediations/{request_id}": {
+   "get": {
+    "operationId": "get_remediation_api_v1_remediations__request_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Request Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RemediationOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Remediation",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/api/v1/remediations/{request_id}/decision": {
+   "post": {
+    "description": "Approve or reject one repair. Send back the `request_hash` that you read.",
+    "operationId": "decide_remediation_api_v1_remediations__request_id__decision_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Request Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DecisionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RemediationOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide Remediation",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/api/v1/services": {
+   "get": {
+    "operationId": "list_services_api_v1_services_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ServiceOut"
+         },
+         "title": "Response List Services Api V1 Services Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Services",
+    "tags": [
+     "incidents"
+    ]
+   }
+  },
+  "/health/live": {
+   "get": {
+    "description": "The process is running.",
+    "operationId": "live_health_live_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Live Health Live Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Live",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/health/ready": {
+   "get": {
+    "description": "The process can reach its database.",
+    "operationId": "ready_health_ready_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Ready Health Ready Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Ready",
+    "tags": [
+     "health"
+    ]
+   }
+  }
+ }
+}

@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sentinel.api.dependencies import SessionDep, require
 from sentinel.auth.models import User
 from sentinel.auth.permissions import Permission
+from sentinel.core.db import utc_now
 from sentinel.incidents import service
 from sentinel.incidents.schemas import (
     IncidentCreate,
@@ -27,6 +28,7 @@ from sentinel.investigations import service as investigations
 from sentinel.investigations.schemas import InvestigationDetail, InvestigationOut
 from sentinel.remediation import service as remediation
 from sentinel.remediation.schemas import DecisionRequest, RemediationOut
+from sentinel.reports.service import write_report
 
 log = structlog.get_logger()
 
@@ -98,6 +100,12 @@ def transition_incident(
 @incidents.get("/incidents/{incident_id}/events", response_model=list[IncidentEventOut])
 def list_events(session: SessionDep, incident_id: UUID) -> object:
     return service.list_events(session, incident_id)
+
+
+@incidents.get("/incidents/{incident_id}/report")
+def get_report(session: SessionDep, incident_id: UUID) -> Response:
+    """A written report in Markdown. It can be read at any time, also before the end."""
+    return Response(write_report(session, incident_id, utc_now()), media_type="text/markdown")
 
 
 @incidents.post(

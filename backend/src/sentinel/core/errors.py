@@ -61,3 +61,12 @@ class ModelUnavailableError(SentinelError):
     """The model gave no answer at all. A bad answer is a different thing."""
 
     code = "model_unavailable"
+
+
+class LimitReachedError(SentinelError):
+    """The next question could have gone past a limit, so it was not asked."""
+
+    code = "limit_reached"
+
+    def __init__(self, limit: str) -> None:
+        super().__init__(f"The investigation reached its limit on {limit}.")

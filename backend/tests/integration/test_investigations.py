@@ -3,6 +3,7 @@
 import json
 from collections.abc import Callable, Mapping
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 from threading import Barrier, Thread
 from typing import Any
@@ -31,7 +32,8 @@ from sentinel.incidents.models import Incident
 from sentinel.incidents.service import transition_incident
 from sentinel.incidents.state_machine import SYSTEM, Caller, IncidentStatus
 from sentinel.investigations import run as run_module
-from sentinel.investigations.diagnosis import MAX_ATTEMPTS, Answer, Outcome
+from sentinel.investigations.diagnosis import Answer, Outcome
+from sentinel.investigations.limits import DEFAULT_LIMITS, Limits
 from sentinel.investigations.models import EndReason, Investigation
 from sentinel.investigations.run import run_next
 from sentinel.investigations.service import (
@@ -100,12 +102,14 @@ def run(
     sessions: sessionmaker[Session],
     source: RecordedSource | None = None,
     model: ModelProvider | None = None,
+    limits: Limits = DEFAULT_LIMITS,
 ) -> bool:
     return run_next(
         sessions,
         source or RecordedSource(RECORDING),
         model or ScriptedModel(answer()),
         lambda: RECORDING.ended_at,
+        limits,
     )
 
 
@@ -138,6 +142,7 @@ def test_an_investigation_from_start_to_diagnosis(
             "explanation": "It was paused.",
             "supports": [QUEUE, PAUSED],
             "contradicts": ["E1"],
+            "meaning": "The notification worker was told to leave the queue alone.",
         }
     ]
     [call] = result["model_calls"]
@@ -327,13 +332,42 @@ def test_when_every_answer_is_refused_a_person_takes_over_with_the_evidence(
 ) -> None:
     incident_id = report(client)
     investigation = start(client, incident_id)
-    run(session_factory, model=ScriptedModel(*["not JSON"] * MAX_ATTEMPTS))
+    run(session_factory, model=ScriptedModel(*["not JSON"] * DEFAULT_LIMITS.questions))
     result = read(client, investigation)
     assert (result["status"], result["end_reason"]) == ("failed", EndReason.ANSWER_REFUSED)
     assert (result["outcome"], result["hypotheses"]) == (None, [])
     assert result["evidence"]
-    assert len(result["model_calls"]) == MAX_ATTEMPTS
+    assert len(result["model_calls"]) == DEFAULT_LIMITS.questions
     assert client.get(f"{URL}/{incident_id}").json()["status"] == "escalated"
+
+
+def test_at_a_limit_it_stops_with_the_evidence_and_a_person_takes_over(
+    client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    incident_id = report(client)
+    investigation = start(client, incident_id)
+    model = ScriptedModel(answer())
+    run(session_factory, model=model, limits=Limits(tokens=100))
+    result = read(client, investigation)
+    assert (result["status"], result["end_reason"]) == ("failed", EndReason.LIMIT_REACHED)
+    assert result["detail"] == (
+        "The investigation reached its limit on tokens. The evidence was kept."
+    )
+    assert result["evidence"]
+    assert (model.prompts, result["model_calls"]) == ([], [])
+    assert client.get(f"{URL}/{incident_id}").json()["status"] == "escalated"
+
+
+def test_the_cost_of_each_question_is_stored(
+    client: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    class Priced(ScriptedModel):
+        def cost_usd(self, input_tokens: int, output_tokens: int) -> Decimal:
+            return Decimal("0.0123")
+
+    investigation = start(client, report(client))
+    run(session_factory, model=Priced(answer()))
+    assert [call["cost_usd"] for call in read(client, investigation)["model_calls"]] == [0.0123]
 
 
 def test_without_a_model_the_evidence_is_kept_and_it_can_be_tried_again(
@@ -346,6 +380,8 @@ def test_without_a_model_the_evidence_is_kept_and_it_can_be_tried_again(
     result = read(client, investigation)
     assert (result["status"], result["end_reason"]) == ("failed", EndReason.MODEL_UNAVAILABLE)
     assert result["detail"] == "The AI model did not answer in time. The evidence was kept."
+    [call] = result["model_calls"]  # a question counts, also without an answer
+    assert call["refused"] == "The AI model did not answer in time."
     assert result["evidence"]
     assert client.get(f"{URL}/{incident_id}").json()["status"] == "investigating"
     start(client, incident_id)

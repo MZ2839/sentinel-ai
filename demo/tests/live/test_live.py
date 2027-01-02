@@ -1,9 +1,13 @@
 """Starts each fault in the running stack and checks it from the outside, as an investigator would.
 
 Start the stack first (see README.md). These tests reset any fault that is active.
+
+KOOKABURRA_PROJECT names another copy of the company to test, started with the Compose files that
+evals/sessions.py uses. Several copies can then be tested at the same time.
 """
 
 import json
+import os
 import re
 import subprocess
 import time
@@ -17,8 +21,8 @@ import pytest
 from scenario_files import Condition, Scenario, load_baseline, load_scenarios
 
 ROOT = Path(__file__).parents[3]
-PROMETHEUS = "http://127.0.0.1:9090"
-LOKI = "http://127.0.0.1:3100"
+PROJECT = os.environ.get("KOOKABURRA_PROJECT", "kookaburra")
+COMPOSE = ["docker", "compose", "-f", "compose.demo.yaml", "-p", PROJECT]
 # Docker waits up to a minute between restarts, and the queries look back 30 seconds.
 TIMEOUT_SECONDS = 120
 
@@ -26,7 +30,17 @@ BASELINE = load_baseline()
 SCENARIOS = load_scenarios()
 
 
-INJECTOR = ["docker", "compose", "-f", "compose.demo.yaml", "exec", "-T", "fault-injector"]
+def address(service: str, port: int) -> str:
+    """Where Docker published this port on this computer."""
+    command = [*COMPOSE, "port", service, str(port)]
+    result = subprocess.run(
+        command, cwd=ROOT, check=True, capture_output=True, text=True, timeout=60
+    )
+    return f"http://{result.stdout.strip()}"
+
+
+PROMETHEUS = address("prometheus", 9090)
+LOKI = address("loki", 3100)
 
 
 def run_python(network: str, script: str) -> object:
@@ -44,14 +58,14 @@ def run_python(network: str, script: str) -> object:
     return json.loads(result.stdout)
 
 
-def resume_worker() -> object:
-    """Ask for the repair from the network where Sentinel's worker will run."""
+def repair(action: str) -> object:
+    """Ask for a repair from the network where Sentinel's worker will run."""
     return run_python(
-        "kookaburra-control",
-        """
+        f"{PROJECT}-control",
+        f"""
 import os, httpx2
-headers = {"Authorization": "Bearer " + os.environ["DEMO_OPS_TOKEN"]}
-print(httpx2.post("http://ops-control:8200/actions/resume_worker", headers=headers).text)
+headers = {{"Authorization": "Bearer " + os.environ["DEMO_OPS_TOKEN"]}}
+print(httpx2.post("http://ops-control:8200/actions/{action}", headers=headers, timeout=20).text)
 """,
     )
 
@@ -80,14 +94,12 @@ with ThreadPoolExecutor() as pool:
     ]
 
 
+def compose(*arguments: str) -> None:
+    subprocess.run([*COMPOSE, *arguments], cwd=ROOT, check=True, capture_output=True, timeout=60)
+
+
 def fault(*arguments: str) -> None:
-    subprocess.run(
-        [*INJECTOR, "fault", *arguments],
-        cwd=ROOT,
-        check=True,
-        capture_output=True,
-        timeout=60,
-    )
+    compose("exec", "-T", "fault-injector", "fault", *arguments)
 
 
 def measure(condition: Condition) -> float | None:
@@ -134,16 +146,35 @@ def test_fault_appears_is_distinct_and_resets(scenario: Scenario) -> None:
     wait_for(BASELINE)
 
 
-def test_resuming_repairs_a_paused_worker() -> None:
-    """The first repair, judged only by measurements. The fault itself is not reset until after."""
+@pytest.mark.parametrize(
+    ("fault_id", "action", "changes_again"),
+    [
+        ("kp-q1", "resume_worker", False),
+        ("kp-a1", "restart_api", True),
+        ("kp-a3", "roll_back_configuration", False),
+    ],
+)
+def test_a_repair_works(fault_id: str, action: str, changes_again: bool) -> None:
+    """Judged only by measurements. The fault itself is not reset until after."""
     wait_for(BASELINE)
-    fault("start", "kp-q1")
-    wait_for(next(s for s in SCENARIOS if s.id == "kp-q1").symptoms)
+    fault("start", fault_id)
+    wait_for(next(s for s in SCENARIOS if s.id == fault_id).symptoms)
 
-    assert resume_worker() == {"action": "resume_worker", "changed": True}
+    assert repair(action) == {"action": action, "changed": True}
     wait_for(BASELINE)
-    assert resume_worker() == {"action": "resume_worker", "changed": False}
+    assert repair(action) == {"action": action, "changed": changes_again}
     fault("reset")
+
+
+def test_a_restart_that_the_api_cannot_take_is_refused_and_withdrawn() -> None:
+    wait_for(BASELINE)
+    compose("stop", "parcels-api")
+    try:
+        refusal = {"detail": "The API did not take the request. Nothing was restarted."}
+        assert repair("restart_api") == refusal
+    finally:
+        compose("start", "parcels-api")
+    wait_for(BASELINE)  # a request left behind would have stopped the API again by now
 
 
 def test_telemetry_never_mentions_the_simulation() -> None:
@@ -173,6 +204,7 @@ def test_telemetry_never_mentions_the_simulation() -> None:
 SENSITIVE = [
     ("fault-injector", 8900),
     ("host.docker.internal", 8900),
+    ("address-lookup", 8300),
     ("parcels-redis", 6379),
     ("host.docker.internal", 6379),
 ]
@@ -183,8 +215,8 @@ OPERATIONS = [("ops-control", 8200), ("host.docker.internal", 8200)]
 @pytest.mark.parametrize(
     ("network", "expected"),
     [
-        ("kookaburra-telemetry", [("prometheus", 9090), ("loki", 3100)]),
-        ("kookaburra-control", [("ops-control", 8200)]),
+        ("telemetry", [("prometheus", 9090), ("loki", 3100)]),
+        ("control", [("ops-control", 8200)]),
     ],
 )
 def test_sentinels_networks_reach_only_what_they_should(
@@ -192,4 +224,4 @@ def test_sentinels_networks_reach_only_what_they_should(
 ) -> None:
     """Connects from where Sentinel will run, including through the host."""
     targets = [("prometheus", 9090), ("loki", 3100), *OPERATIONS, *SENSITIVE]
-    assert reachable(network, targets) == expected
+    assert reachable(f"{PROJECT}-{network}", targets) == expected

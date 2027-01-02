@@ -1,14 +1,17 @@
 """The operations service: a short, fixed list of repairs that Sentinel may ask for.
 
 Each action has its own route and does one thing. Nothing here takes a command, a script or the
-name of a key. Its Redis user can only delete the pause flag, so it could not pause the worker
-even if this code were wrong.
+name of a key. Its Redis user can delete the pause flag and the deployed settings, and leave or
+withdraw a request for a restart. It could not pause the worker or deploy a setting even if this
+code were wrong.
 
 Replies say what was done and not whether it helped. Only measurements can show that.
 """
 
 import os
 import secrets
+import time
+from collections.abc import Callable
 from typing import Annotated
 
 import structlog
@@ -20,8 +23,11 @@ from redis import Redis
 
 from kookaburra.logs import configure_logging
 from kookaburra.messages import PAUSED, connect
+from kookaburra.settings import RESTART, SETTINGS
 
 MIN_TOKEN_LENGTH = 32
+# The API looks for a request every second.
+RESTART_TAKEN_WITHIN = 4
 
 log = structlog.get_logger()
 
@@ -31,7 +37,7 @@ class ActionResult(BaseModel):
     changed: bool  # false when there was nothing to do, which makes repeating an action safe
 
 
-def create_app(redis: Redis, token: str) -> FastAPI:
+def create_app(redis: Redis, token: str, wait: Callable[[float], None] = time.sleep) -> FastAPI:
     if len(token) < MIN_TOKEN_LENGTH:
         # An empty setting must stop the service and not leave it open to everyone.
         raise ValueError(f"The token must have at least {MIN_TOKEN_LENGTH} characters.")
@@ -56,6 +62,25 @@ def create_app(redis: Redis, token: str) -> FastAPI:
         changed = redis.delete(PAUSED) == 1
         log.info("action_done", action="resume_worker", changed=changed)
         return ActionResult(action="resume_worker", changed=changed)
+
+    @actions.post("/restart_api")
+    def restart_api() -> ActionResult:  # pyright: ignore[reportUnusedFunction]
+        # The API removes this, stops itself, and Docker starts it again. The request would also end
+        # by itself, in case this service is stopped while it waits.
+        redis.set(RESTART, "1", ex=30)
+        wait(RESTART_TAKEN_WITHIN)
+        if redis.delete(RESTART):
+            # Still there, so the API never saw it. It is withdrawn, or the API would restart later.
+            log.warning("action_not_done", action="restart_api")
+            raise HTTPException(409, "The API did not take the request. Nothing was restarted.")
+        log.info("action_done", action="restart_api", changed=True)
+        return ActionResult(action="restart_api", changed=True)
+
+    @actions.post("/roll_back_configuration")
+    def roll_back_configuration() -> ActionResult:  # pyright: ignore[reportUnusedFunction]
+        changed = redis.delete(SETTINGS) == 1
+        log.info("action_done", action="roll_back_configuration", changed=changed)
+        return ActionResult(action="roll_back_configuration", changed=changed)
 
     app.include_router(actions)
     return app

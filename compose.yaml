@@ -1,10 +1,22 @@
 name: sentinel
 
+# What a program that somebody has taken over could still do. It cannot gain rights, change its own
+# files or use up the computer. The databases are not included, because their images start as root.
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 512m # checking one password needs 64 MB
+  pids_limit: 200
+  cpus: 2
+
 x-backend: &backend
+  <<: *hardening
   build: ./backend
   image: sentinel-backend
   environment: &backend-environment
-    SENTINEL_DATABASE_URL: postgresql+psycopg://sentinel:${POSTGRES_PASSWORD:?Copy .env.example to .env first}@db:5432/sentinel
+    SENTINEL_DATABASE_URL: postgresql+psycopg://sentinel:${POSTGRES_PASSWORD:?Make .env first. The README has the command}@db:5432/sentinel
     SENTINEL_LOG_LEVEL: ${SENTINEL_LOG_LEVEL:-INFO}
     # This file serves plain HTTP to this computer only. Remove the line behind HTTPS.
     SENTINEL_COOKIE_SECURE: "false"
@@ -15,7 +27,7 @@ services:
     environment:
       POSTGRES_USER: sentinel
       POSTGRES_DB: sentinel
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Make .env first. The README has the command}
     volumes:
       # From version 18 the image keeps data in a subfolder, so the parent is mounted.
       - db-data:/var/lib/postgresql
@@ -57,6 +69,23 @@ services:
       start_period: 5s
     restart: unless-stopped
 
+  # The page for people. It passes /api on to the API, so both have one address.
+  web:
+    <<: *hardening
+    build: ./frontend
+    image: sentinel-web
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+      start_interval: 1s
+    restart: unless-stopped
+
   # Carries out investigations and approved repairs. It joins two of the simulated company's
   # networks: one to read telemetry, and one that holds only the repair service. They exist
   # only once that company has been started, so this has to be asked for:
@@ -73,6 +102,12 @@ services:
       # graphics card.
       SENTINEL_OLLAMA_URL: ${SENTINEL_OLLAMA_URL:-http://host.docker.internal:11434}
       SENTINEL_LLM_MODEL: ${SENTINEL_LLM_MODEL:-ministral-3:14b}
+      # Off by default. .env.example explains what turning this on would send away.
+      SENTINEL_LLM_PROVIDER: ${SENTINEL_LLM_PROVIDER:-ollama}
+      SENTINEL_ALLOW_EXTERNAL_MODELS: ${SENTINEL_ALLOW_EXTERNAL_MODELS:-false}
+      SENTINEL_ANTHROPIC_API_KEY: ${SENTINEL_ANTHROPIC_API_KEY:-}
+      SENTINEL_LLM_MAX_TOKENS: ${SENTINEL_LLM_MAX_TOKENS:-60000}
+      SENTINEL_LLM_MAX_COST_USD: ${SENTINEL_LLM_MAX_COST_USD:-0.25}
       # Only this container gets the token, so the API cannot carry out a repair.
       SENTINEL_OPS_URL: http://ops-control:8200
       SENTINEL_OPS_TOKEN: ${DEMO_OPS_TOKEN:-}
@@ -98,6 +133,12 @@ services:
       <<: *backend-environment
       SENTINEL_OLLAMA_URL: ${SENTINEL_OLLAMA_URL:-http://host.docker.internal:11434}
       SENTINEL_LLM_MODEL: ${SENTINEL_LLM_MODEL:-ministral-3:14b}
+      # Off by default. .env.example explains what turning this on would send away.
+      SENTINEL_LLM_PROVIDER: ${SENTINEL_LLM_PROVIDER:-ollama}
+      SENTINEL_ALLOW_EXTERNAL_MODELS: ${SENTINEL_ALLOW_EXTERNAL_MODELS:-false}
+      SENTINEL_ANTHROPIC_API_KEY: ${SENTINEL_ANTHROPIC_API_KEY:-}
+      SENTINEL_LLM_MAX_TOKENS: ${SENTINEL_LLM_MAX_TOKENS:-60000}
+      SENTINEL_LLM_MAX_COST_USD: ${SENTINEL_LLM_MAX_COST_USD:-0.25}
       # The code as it is now, and not as it was when the image was built.
       PYTHONPATH: /repo/backend/src
       PYTHONDONTWRITEBYTECODE: "1"

@@ -1,4 +1,4 @@
-# Phase 8a: measuring the diagnosis
+# Phase 8: measuring the diagnosis
 
 A guided tour of how Sentinel AI finds out whether its AI is any good, and whether it is needed at all. Allow about an hour and a half.
 
@@ -108,6 +108,93 @@ A second or third suggestion that repeats a cause, or has no evidence, is now dr
 
 **Do not read too much into 7 against 6.** The two versions differ on one case. Five versions have now been compared on the same ten cases, and the more often that is done, the more likely it is that one of them wins by luck. This is what the held-out half is for.
 
+## All twenty development cases
+
+**The prediction, written before the run:** 16 of 20 for the rules, because nobody wrote a rule for the four cases with an API fault. 12 of 20 for the model, both with and without runbooks: the 7 it already had, and 5 of the new ten.
+
+[The result](../../evals/results/2027-01-02T050520Z-development.md), on 2 January 2027:
+
+| Set-up | Right | 95% interval | Email faults | API faults, which no rule covers | Nothing wrong | Wrong but `supported` |
+|---|---|---|---|---|---|---|
+| `rules` | 16 of 20 | 58% to 92% | 10 of 10 | **0 of 4** | 6 of 6 | 0 |
+| `no-runbooks` | 16 of 20 | 58% to 92% | 7 of 10 | **4 of 4** | 5 of 6 | 4 |
+| `full`, as Sentinel works today | 14 of 20 | 48% to 85% | 5 of 10 | **4 of 4** | 5 of 6 | 6 |
+| `rules-first`, worked out afterwards | 19 of 20 | 76% to 99% | 10 of 10 | 4 of 4 | 5 of 6 | 1 |
+
+- **For the first time the model is right where the rules are wrong.** It found all four API faults. Nobody wrote a rule for them, and the model had never been tried on them.
+- **It still takes a symptom for the cause.** In all three cases with a bad message it explains that the message has no `recipient_email`, and then chooses `worker_stopped` or `bad_release`. The right cause is second each time.
+- **It still blames what is over.** In both surges that it missed, a pause had ended earlier.
+- **Runbooks have not earned their place.** Without them two more cases are right, with 700 fewer tokens for each question. Two cases prove nothing (p = 0.50), but this is now the second set of cases in which they made no clear difference.
+
+`rules-first` was not run. It uses the rule's answer if a rule fits and the model's answer if none does, and both were already there. It looks very good, and that is a reason for care: the rules were written by someone who knew these email faults.
+
+The instructions were not changed after this. They already ask for "the root cause and not a symptom", and another wording would be chosen because of three cases. **This version is the final one.**
+
+## The held-out cases, before they were scored
+
+Written on 2 January 2027 and committed before the run. Three repeats, all set-ups, once.
+
+| | Predicted right, of 20 |
+|---|---|
+| `rules` | 11. They should miss the seven API faults, the deleted emails, and `held-04`, where the pause began before the newest ten minutes. |
+| `no-runbooks` | 12 |
+| `full` | 11 |
+| `rules-first` | 16 |
+
+What will follow from the result, decided now:
+
+1. **Rules first** is worth building if it has at least three more right than `full`, and no more answers that are wrong but `supported`.
+2. **Runbooks** leave the model's question if `no-runbooks` has at least three more right than `full`. People would still see them.
+3. Nothing is changed and scored again on these twenty cases.
+
+Three of twenty is the same share, about one in seven, that was asked of the other ways to search.
+
+## What the held-out cases showed
+
+Scored once, on 2 January 2027. The [full tables](../../evals/results/2027-01-02T052409Z-held-out.md) show every case.
+
+| Set-up | Right | 95% interval | Predicted | Email faults | API faults | Nothing wrong | Wrong but `supported` |
+|---|---|---|---|---|---|---|---|
+| `rules` | 9 of 20 | 26% to 66% | 11 | 5 of 9 | 0 of 7 | 4 of 4 | 0 |
+| `no-runbooks` | 15 of 20 | 53% to 89% | 12 | 6 of 9 | 5 of 7 | 4 of 4 | 4 |
+| **`full`, as Sentinel works today** | **16 of 20** | **58% to 92%** | 11 | 5 of 9 | 7 of 7 | 4 of 4 | 3 |
+| `rules-first`, worked out afterwards | 19 of 20 | 76% to 99% | 16 | 8 of 9 | 7 of 7 | 4 of 4 | 0 |
+
+`full` was right in ten cases that the rules missed, and the rules in three that it missed (p = 0.09). Twenty cases cannot settle that.
+
+**The model is better than predicted, and partly for an easy reason.** All seven API faults were right. For `kp-a3` one log line nearly states the cause: `address_lookup_timeout_seconds=3.0 -> 0.003`. Finding that line among 16 metrics and logs is useful work, and it is reading more than reasoning. It is not certain either: in two live runs later that day, with the same report, it was right once. The held-out half also has more of these faults than the development half, 7 against 4, so 16 of 20 does not mean that the model got better since 14 of 20.
+
+**The rules were fitted to the cases that their author knew.** They were right on all ten email faults of the development half and on five of nine here. They missed three of the four paused workers. Two had another fault in their recent past, and one pause was not new:
+
+| Case | Why the rules said nothing |
+|---|---|
+| `held-04` | The pause began 15 minutes earlier. The rules look for its log line in the newest ten. |
+| `held-08` | A surge had just filled the queue with 8,000 emails, so 218 waiting looked usual. |
+| `held-20` | An earlier fault had stopped the emails too, so no emails looked usual. |
+
+The model read the same numbers and found all three. This is the strongest argument for it, and it would never have shown on the development half.
+
+### The four that Sentinel got wrong
+
+| Case | Right answer | Sentinel's first answer | What went wrong |
+|---|---|---|---|
+| `held-01`, `held-06` | `malformed_message` | `bad_release`, supported | It writes that `recipient_email` is missing from the message, and then blames the code. The right cause is second. This version missed this fault in all five cases of both halves. |
+| `held-02` | `traffic_surge` | `malformed_message`, supported | The crashes had ended 16 minutes earlier. It noticed the surge, called it second, and said that the worker was catching up. |
+| `held-10` | `messages_lost` | `worker_paused`, unsupported | It explains the three missing emails by the pause, and does not see that the queue was emptied without sending them. No repair was suggested, so a person would have taken over. |
+
+The first three are the harmful kind: a person could have been shown a wrong cause that looked well supported. None of them leads to a repair, because `bad_release` and `malformed_message` have none today.
+
+### Right, but not for a good reason
+
+- **It never says "unknown".** In all four cases with nothing wrong it still named a cause. They count as right because our own check found too little support. The credit belongs to that check.
+- **In `held-18` the explanation is better than the answer.** It says that an old tablet is the problem, which is right, and chooses `bad_release` because no cause in the list means "not our systems".
+
+### What follows, by the rules written before
+
+1. **Rules first is worth building.** It has three more right than `full`, which is exactly what was asked, and no wrong answer that is supported. It is not built. It would change what the project is, because a paused worker would then be found without any AI, so the developer decides.
+2. **Runbooks stay.** Without them one case fewer is right. They turned two API faults into right answers and one bad message into a wrong one.
+3. Nothing was changed afterwards, and these cases cannot be used again. A new version needs new cases.
+
 ## How it can fail
 
 | Situation | What happens |
@@ -123,19 +210,24 @@ A second or third suggestion that repeats a cause, or has no evidence, is now dr
 
 Try each one aloud before opening the answer.
 
-<details><summary>1. How do you know that your AI is any good?</summary>
+<details><summary>1. Your rules went from 16 of 20 to 9 of 20. What happened?</summary>
 
-I compare it with something simpler on the same evidence, with answers written before the scores. I report the interval and not only the percentage, and half of the cases are kept aside and used once. Ten cases can show a large difference and nothing finer, and all of them come from a simulation. I say that whenever I quote a number.
+Two things. The held-out half has more faults that no rule covers. And the rules were written by someone who had seen the development cases, so they only worked on incidents like those. They missed three of four paused workers: two came after another fault, and one pause was older than the ten minutes that the rules look at. That is overfitting without any machine learning. Only cases that were kept aside could show it.
 </details>
 
-<details><summary>2. Who labelled the data?</summary>
+<details><summary>2. How do you know that your AI is any good?</summary>
+
+I compare it with something simpler on the same evidence, with answers written before the scores. I report the interval and not only the percentage, and half of the cases are kept aside and used once. The held-out result is 16 of 20, with an interval from 58% to 92%, against 9 of 20 for simple rules. Twenty cases can show a large difference and nothing finer, and all of them come from a simulation. I say that whenever I quote a number.
+</details>
+
+<details><summary>3. Who labelled the data?</summary>
 
 An AI assistant drafted the cases and the labels, and the repository says so. The labels were written before anything was scored, each with a reason, and the arguable ones are listed with the argument against them. That is weaker than labels from two independent people, because one misunderstanding would affect the faults, the runbooks and the labels alike.
 
 Say what you did after reviewing them yourself. Do not claim a review that you have not done.
 </details>
 
-<details><summary>3. Your model runs at temperature 0. Why repeat a case?</summary>
+<details><summary>4. Your model runs at temperature 0. Why repeat a case?</summary>
 
 Temperature 0 picks the most likely word each time, but the same question can still get a different answer, depending on what was asked before it. I saw that happen. Small differences in the sums on the graphics card, together with what Ollama keeps between questions, are the likely reason, but I did not prove it. Repeats in a shuffled order measure how much it matters. They do not measure how the model would do on other incidents. Only more cases can.
 </details>

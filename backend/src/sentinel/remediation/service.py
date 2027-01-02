@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from sentinel.auth.permissions import Permission, is_allowed
 from sentinel.core.audit import AuditAction, record
-from sentinel.core.db import utc_now
+from sentinel.core.db import get_locked, utc_now
 from sentinel.core.errors import ConflictError, NotFoundError
 from sentinel.incidents.models import EventType, Incident
 from sentinel.incidents.service import change_status, get_incident, lock_incident, record_event
@@ -112,7 +112,7 @@ def decide(
     if caller.user_id is None:
         raise ValueError("Only a person can decide.")
     incident = lock_incident(session, get_request(session, request_id).incident_id)
-    request = session.get_one(RemediationRequest, request_id, with_for_update=True)
+    request = get_locked(session, RemediationRequest, request_id)
     if request.status is not RequestStatus.PENDING:
         raise ConflictError(f"This request is already {request.status}.")
     if utc_now() >= request.expires_at:
@@ -157,7 +157,7 @@ def close_unanswered(session: Session, now: datetime) -> int:
     session.rollback()  # each one is then locked and saved alone
     for request_id, incident_id in unanswered:
         incident = lock_incident(session, incident_id)
-        request = session.get_one(RemediationRequest, request_id, with_for_update=True)
+        request = get_locked(session, RemediationRequest, request_id)
         if request.status is RequestStatus.PENDING:  # someone may have decided just now
             if incident.status is IncidentStatus.AWAITING_APPROVAL:
                 request.status = RequestStatus.EXPIRED
@@ -269,7 +269,7 @@ def record_measurements(session: Session, repaired: Repaired, results: Sequence[
     Return False if another worker saved it first.
     """
     incident = lock_incident(session, repaired.incident_id)
-    execution = session.get_one(RemediationExecution, repaired.execution_id, with_for_update=True)
+    execution = get_locked(session, RemediationExecution, repaired.execution_id)
     if execution.verifications or incident.status is not IncidentStatus.VERIFYING:
         session.rollback()
         return False
@@ -298,7 +298,7 @@ def _end(
     execution = session.get_one(RemediationExecution, execution_id)
     request = session.get_one(RemediationRequest, execution.request_id)
     incident = lock_incident(session, request.incident_id)
-    execution = session.get_one(RemediationExecution, execution_id, with_for_update=True)
+    execution = get_locked(session, RemediationExecution, execution_id)
     if execution.status is not ExecutionStatus.STARTED:
         session.rollback()
         return False

@@ -9,7 +9,9 @@ SCENARIOS = load_scenarios()
 
 
 def test_every_fault_has_a_scenario() -> None:
-    assert {s.id for s in SCENARIOS} == set(FaultInjector(FakeRedis(), Client()).fault_ids)
+    assert {s.id for s in SCENARIOS} == set(
+        FaultInjector(FakeRedis(), Client(), Client()).fault_ids
+    )
 
 
 def test_every_condition_has_a_limit() -> None:
@@ -19,7 +21,10 @@ def test_every_condition_has_a_limit() -> None:
 
 def test_tickets_do_not_name_the_cause() -> None:
     """The investigator reads the ticket, so it must describe only what a user would notice."""
-    giveaways = ("worker", "queue", "paus", "crash", "message", "surge", "traffic", "redis", "kp-")
+    giveaways = (
+        *("worker", "queue", "paus", "crash", "message", "surge", "traffic", "redis", "kp-"),
+        *("database", "connection", "address", "supplier", "setting", "config", "timeout"),
+    )
     for scenario in SCENARIOS:
         ticket = f"{scenario.ticket.title} {scenario.ticket.description}".lower()
         assert not [word for word in giveaways if word in ticket], scenario.id

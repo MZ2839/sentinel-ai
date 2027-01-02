@@ -1,10 +1,12 @@
 ---
 title: How the bookings API works
 service: parcels-api
-version: 1
+version: 2
 ---
 
-The bookings API accepts new parcels and answers tracking requests. It saves parcels in PostgreSQL and adds one message to the notification queue for each booking.
+The bookings API accepts new parcels and answers tracking requests. For each booking it asks another company whether the suburb exists, saves the parcel in PostgreSQL and adds one message to the notification queue.
+
+Tracking a parcel only reads PostgreSQL. It does not check an address and does not touch the queue. A depot can also ask for a list of the parcels in one suburb.
 
 ## Normal behaviour
 

@@ -153,6 +153,6 @@ def _fetch[Reply: BaseModel](
 def _parse(text: str) -> dict[str, Any]:
     try:
         fields = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):  # not JSON, or nested without end
         fields = None
     return cast(dict[str, Any], fields) if isinstance(fields, dict) else {"line": text}

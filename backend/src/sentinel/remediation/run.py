@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sentinel.core.db import utc_now
 from sentinel.core.errors import EvidenceSourceError, RepairNotDoneError, RepairUnknownError
 from sentinel.evidence.sources import EvidenceSource
-from sentinel.remediation.checks import FIRST_CHECK, TIME_LIMIT, measure, nothing_measured
+from sentinel.remediation.checks import TIME_LIMIT, first_check, measure, nothing_measured
 from sentinel.remediation.models import ExecutionStatus
 from sentinel.remediation.operations import Operations
 from sentinel.remediation.service import (
@@ -77,7 +77,7 @@ def measure_repairs(
 def _measure(
     sessions: sessionmaker[Session], source: EvidenceSource, repaired: Repaired, now: datetime
 ) -> bool:
-    if now < repaired.repaired_at + FIRST_CHECK:
+    if now < repaired.repaired_at + first_check(repaired.action):
         return False
     try:
         results = measure(source, repaired.action, repaired.repaired_at, now)
