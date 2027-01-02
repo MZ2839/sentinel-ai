@@ -2,6 +2,24 @@
 
 What was run, when, and what it found, newest first. Each entry describes the code of that day and is not changed later. [PROGRESS.md](../PROGRESS.md) has the current state.
 
+2 January 2027, a restart that did not happen:
+
+- The repair service said that it had restarted the API even when the API was down and never saw the request. **With the old service, the new live test fails: `changed` is true.** With the new one, the repair is refused and the request is withdrawn.
+- **All 13 live tests passed**, on three copies of the company. 66 unit tests and 7 browser tests passed.
+
+2 January 2027, the recorded cases:
+
+- Ten sessions ran side by side for two hours and gave 30 recordings. None failed. Six noted a missing sign, for a reason that [evals/README.md](../evals/README.md#two-halves) explains.
+- The recordings contain no secret from this computer and no email address. The held-out ones were searched by a script that prints counts only.
+
+2 January 2027, [three ways to search](../evals/results/2027-01-02T050359Z-retrieval.md):
+
+- In the first three for 42 questions: keyword 26, vector 31, hybrid 29. Predicted: 30, 36 and 36. Keyword search stays, by the rule written beforehand. See [the comparison](../evals/retrieval/README.md).
+
+2 January 2027, a fresh copy with the README alone:
+
+- Every command worked, and 817 platform tests (one of them expected to fail) and 66 tests of the company passed in it.
+
 2 January 2027, security:
 
 - **Forty guesses at one password, sent at the same moment: ten were really tried, and the rule allows five.** Each attempt looked at the count before the others had been recorded. After the fix, five were tried.

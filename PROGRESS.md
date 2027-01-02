@@ -89,8 +89,8 @@ The answers were written by Claude at the developer's request, before any scorin
 
 | Criterion | State |
 |---|---|
-| Threat model reviewed against the code | Reviewed by measuring and by a separate AI agent, and never by a person with security experience. Twelve problems are fixed and tested. Two of the fixes still have to be tried in the running stack: a restart that counts only when it happened, and the limit on sign-ins in the browser tests. What is left is listed in [ARCHITECTURE.md](ARCHITECTURE.md#11-security). See [the guide](docs/learning/phase-9-security.md). |
-| A new developer can start the project from the README alone | Not tried yet with the finished version |
+| Threat model reviewed against the code | Reviewed by measuring and by a separate AI agent, and never by a person with security experience. Twelve problems are fixed and tested. What is left is listed in [ARCHITECTURE.md](ARCHITECTURE.md#11-security). See [the guide](docs/learning/phase-9-security.md). |
+| A new developer can start the project from the README alone | Tried on 2 January 2027 in a fresh copy, by Claude and not by a new developer. Every command worked, from making `.env` to the worker and the test suites. Names and ports were changed, because the usual ones were in use. The images and libraries came from this computer's cache. |
 
 ## Test results
 

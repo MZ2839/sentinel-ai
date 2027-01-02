@@ -156,19 +156,23 @@ The guides to [the diagnosis](docs/learning/phase-3-diagnosis.md) and [the repai
 
 | Suite | Tests | Runs in CI |
 |---|---|---|
-| Platform, unit and PostgreSQL integration | 592 | Yes |
+| Platform, unit and PostgreSQL integration | 817 | Yes |
 | Web page, unit | 23 | Yes |
-| Web page in a real browser, with the real API and database | 6 | Yes |
-| Simulated company, unit | 65 | Yes |
-| Live faults and their repairs, in the running stack | 12 | No, they take about 9 minutes and run locally |
+| Web page in a real browser, with the real API and database | 7 | Yes |
+| Simulated company, unit | 66 | Yes |
+| Live faults and their repairs, in the running stack | 13 | No, they take about 9 minutes and run locally |
+
+One of the 817 is expected to fail. It marks a runbook that the search ranks too low, and it has been left alone on purpose.
 
 The Python projects are also checked by Ruff and by Pyright in strict mode, and the page by Biome and TypeScript.
 
 ## Run it
 
-You need Docker. From this folder:
+You need Docker, and a Linux, macOS or WSL terminal.
 
 ```bash
+git clone https://github.com/MZ2839/sentinel-ai.git && cd sentinel-ai
+
 # Copy the settings, and fill in each empty password and token with random characters.
 test -e .env || awk '/(PASSWORD|TOKEN)=$/ { c = "openssl rand -hex 32"; c | getline v; close(c); $0 = $0 v } 1' .env.example > .env
 docker compose up --build --detach --wait

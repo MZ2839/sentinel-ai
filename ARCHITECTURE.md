@@ -271,7 +271,7 @@ Each provider is marked local or external. **External providers are refused unle
 3. PostgreSQL full-text search ranks the sections.
 4. The top results become evidence, with document version and section recorded.
 
-**Vector search was planned and measured, and it is not used.** On 42 questions, keyword search had the needed runbook in the first three for 26, vector search for 31 and both together for 29. The rule written beforehand asked for six more and no lost incidents. Vector search was much better for questions in other words and much worse for incidents, which is what Sentinel searches for. [The comparison](evals/retrieval/README.md) explains it. So no embedding is stored, and pgvector is installed but has no table.
+**Vector search was planned and measured, and it is not used.** On 42 questions, keyword search had the needed runbook in the first three for 26, vector search for 31 and both together for 29. The rule written beforehand asked for six more and no lost incidents. Vector search was much better for questions in other words and much worse for incidents, which is what Sentinel searches for. [The comparison](evals/retrieval/README.md) explains it. So no embedding is stored. The database image still contains pgvector, and nothing uses it.
 
 PostgreSQL's text ranking is not BM25. A BM25 implementation and reranking are possible experiments, and neither is assumed to help.
 
