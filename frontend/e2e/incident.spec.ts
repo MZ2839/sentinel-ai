@@ -23,15 +23,18 @@ async function person(browser: Browser, role: "viewer" | "operator" | "approver"
   return page;
 }
 
-async function report(page: Page, title: string): Promise<void> {
+async function report(
+  page: Page,
+  title: string,
+  description = "Bookings work, but no email arrives.",
+): Promise<void> {
   await page.getByRole("button", { name: "Report an incident" }).click();
   await page.getByLabel("Title").fill(title);
-  await page.getByLabel(/What happened/).fill("Bookings work, but <b>no</b> email arrives.");
+  await page.getByLabel(/What happened/).fill(description);
   await page.getByLabel("Severity").selectOption("p2");
   await page.getByRole("button", { name: "Report", exact: true }).click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  // What people write is shown as they wrote it, and never as HTML.
-  await expect(page.getByText("but <b>no</b> email arrives.")).toBeVisible();
+  await expect(page.getByText(description)).toBeVisible();
 }
 
 async function investigate(page: Page): Promise<void> {
@@ -40,12 +43,15 @@ async function investigate(page: Page): Promise<void> {
     page.getByRole("heading", { name: "The evidence supports this cause" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Worker paused" })).toBeVisible();
+  // It starts and ends on the same clock, so it takes seconds and not days.
+  await expect(page.getByText(/^prepared answer, 1 question, \d+ s$/)).toBeVisible();
 }
 
 test("from a report to a repair that measurements confirm", async ({ browser }) => {
   const title = "Booking emails are not arriving";
   const operator = await person(browser, "operator");
-  await report(operator, title);
+  // What people write is shown as they wrote it, and never as HTML.
+  await report(operator, title, "Bookings work, but <b>no</b> email arrives.");
   await investigate(operator);
 
   // A citation leads to the evidence.

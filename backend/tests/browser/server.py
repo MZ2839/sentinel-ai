@@ -8,7 +8,7 @@ database with accounts whose password is written here, so the name of the databa
 
 import json
 from collections.abc import Mapping
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from threading import Event, Thread
@@ -76,6 +76,33 @@ class PreparedModel:
         return ModelReply(self._answer, True, 100, 10)
 
 
+class Replay:
+    """The recording, moved in time so that it ends when the investigation starts.
+
+    Without this, an investigation would start on the day of the recording and end today.
+    """
+
+    def __init__(self, ending: datetime) -> None:
+        self._source = RecordedSource(RECORDING)
+        self._moved = ending - RECORDING.ended_at
+
+    def metric(self, metric: Metric, period: Period) -> list[Point]:
+        points = self._source.metric(metric, self._recorded(period))
+        return [Point(point.at + self._moved, point.value) for point in points]
+
+    def event_counts(self, service: Service, period: Period) -> list[EventCount]:
+        return self._source.event_counts(service, self._recorded(period))
+
+    def newest_lines(
+        self, service: Service, level: str, event: str, period: Period, limit: int
+    ) -> list[LogLine]:
+        lines = self._source.newest_lines(service, level, event, self._recorded(period), limit)
+        return [LogLine(line.at + self._moved, line.fields) for line in lines]
+
+    def _recorded(self, period: Period) -> Period:
+        return Period(period.start - self._moved, period.end - self._moved)
+
+
 class WorkingRepair:
     def carry_out(self, action: Action) -> bool:
         return True
@@ -117,6 +144,7 @@ def main() -> None:
     model = PreparedModel()
 
     def work() -> bool:
+        now = utc_now().replace(microsecond=0)  # a recording is found by whole seconds
         # The second clock is ahead, so that nobody has to wait for the time a repair needs.
         return (
             repair_next(sessions, WorkingRepair())
@@ -125,7 +153,7 @@ def main() -> None:
                 RecoveredCompany(),
                 lambda: utc_now() + first_check(Action.RESUME_WORKER) + timedelta(seconds=1),
             )
-            or run_next(sessions, RecordedSource(RECORDING), model, lambda: RECORDING.ended_at)
+            or run_next(sessions, Replay(now), model, lambda: now)
         )
 
     Thread(target=run_until, args=(Event(), work, 0.5), daemon=True).start()
