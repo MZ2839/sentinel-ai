@@ -134,7 +134,7 @@ function Effort({ found }: { found: InvestigationDetail }) {
       </p>
       {refused.map((call, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: these never change or move
-        <p key={index}>An answer was refused by the checks: {call.refused}</p>
+        <p key={index}>There was no usable answer: {call.refused}</p>
       ))}
     </details>
   );

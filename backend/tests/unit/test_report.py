@@ -156,7 +156,7 @@ def test_a_diagnosis_is_quoted_with_its_evidence_and_its_limits() -> None:
     assert "**E2** (log, unusual)\n\n```text\nIt was paused\n```" in text
     assert "Not cited" not in text
     assert (
-        "Questions to the model `a-model`: 3. Answers that were refused by the checks: 2." in text
+        "Questions to the model `a-model`: 3. Without an answer that passed the checks: 2." in text
     )
     assert "It read 15,000 tokens and wrote 600, in 4.5 seconds." in text
     assert "cost" not in text  # a local model has none

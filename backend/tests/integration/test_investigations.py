@@ -380,6 +380,8 @@ def test_without_a_model_the_evidence_is_kept_and_it_can_be_tried_again(
     result = read(client, investigation)
     assert (result["status"], result["end_reason"]) == ("failed", EndReason.MODEL_UNAVAILABLE)
     assert result["detail"] == "The AI model did not answer in time. The evidence was kept."
+    [call] = result["model_calls"]  # a question counts, also without an answer
+    assert call["refused"] == "The AI model did not answer in time."
     assert result["evidence"]
     assert client.get(f"{URL}/{incident_id}").json()["status"] == "investigating"
     start(client, incident_id)

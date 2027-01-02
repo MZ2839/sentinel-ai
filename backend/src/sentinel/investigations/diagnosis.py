@@ -14,6 +14,7 @@ from typing import Annotated, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+from sentinel.core.errors import ModelUnavailableError
 from sentinel.evidence.items import EvidenceItem, EvidenceKind, label
 from sentinel.investigations.causes import MEANINGS, Cause
 from sentinel.investigations.limits import DEFAULT_LIMITS, Limits, Spending
@@ -68,7 +69,7 @@ class Outcome(StrEnum):
 
 
 class Attempt(NamedTuple):
-    """What one call to the model cost, and why its answer was refused if it was."""
+    """What one call to the model cost, and why there was no usable answer if there was none."""
 
     model: str
     prompt_version: int
@@ -94,38 +95,57 @@ def diagnose(
     prompt = build_prompt(report, items)
     correction = ""
     spending = Spending(model, limits, seconds_left)
+
+    def save(reply: ModelReply, began: float, cost: Decimal, refused: str | None) -> None:
+        milliseconds = round((time.monotonic() - began) * 1000)
+        tokens = reply.input_tokens, reply.output_tokens
+        record(Attempt(model.model, PROMPT_VERSION, *tokens, milliseconds, cost, refused))
+
     for _ in range(limits.questions):
         seconds = spending.allow(SYSTEM_PROMPT, prompt, correction)
         began = time.monotonic()
-        reply = model.ask(SYSTEM_PROMPT, prompt + correction, Answer.model_json_schema(), seconds)
-        milliseconds = round((time.monotonic() - began) * 1000)
+        try:
+            reply = model.ask(
+                SYSTEM_PROMPT, prompt + correction, Answer.model_json_schema(), seconds
+            )
+        except ModelUnavailableError as error:
+            # It may have been answered too late, and that can still be on the bill.
+            save(ModelReply("", False, 0, 0), began, spending.unanswered(), str(error))
+            raise
         answer, problems = check(reply, items)
         refused = " ".join(problems) or None
-        record(
-            Attempt(
-                model.model,
-                PROMPT_VERSION,
-                reply.input_tokens,
-                reply.output_tokens,
-                milliseconds,
-                spending.add(reply),
-                refused,
-            )
-        )
+        save(reply, began, spending.add(reply), refused)
         if refused is None:
             return answer
         correction = f"\n\nYour last answer was refused. {refused} Answer again."
     return None
 
 
+def _without_labels(text: str) -> str:
+    """Our labels are in square brackets, so text from anywhere else may not have them there."""
+    return re.sub(r"\[(E[0-9]+)\]", r"(\1)", text)
+
+
+def _as_plain_text(report: str) -> str:
+    """Anyone can paste text into a report. None of it may look like the next part of the question.
+
+    This stops a copy of our own format. It cannot stop a sentence that tries to persuade, which is
+    why the answer is checked and a person decides.
+    """
+    lines = _without_labels(report).splitlines()
+    return "\n".join(re.sub(r"^(\s*)#", r"\1\\#", line) for line in lines)
+
+
 def build_prompt(report: str, items: Sequence[EvidenceItem]) -> str:
     evidence = "\n\n".join(
-        f"[{label(number)}] {item.kind}{', unusual' if item.unusual else ''}\n{item.content}"
+        f"[{label(number)}] {item.kind}{', unusual' if item.unusual else ''}"
+        f"\n{_without_labels(item.content)}"
         for number, item in enumerate(items, start=1)
     )
     causes = "\n".join(f"- {cause}: {meaning}" for cause, meaning in MEANINGS.items())
     return (
-        f"# Report\n\n{report}\n\n# Evidence\n\n{evidence}\n\n# Causes to choose from\n\n{causes}"
+        f"# Report\n\n{_as_plain_text(report)}\n\n# Evidence\n\n{evidence}"
+        f"\n\n# Causes to choose from\n\n{causes}"
         f"\n\n# Answer\n\nAnswer in JSON that matches this schema:\n"
         f"{json.dumps(Answer.model_json_schema())}"
     )

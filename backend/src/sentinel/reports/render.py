@@ -136,7 +136,7 @@ def _investigation(number: int, found: Investigation) -> list[str]:
         refused = sum(call.refused is not None for call in calls)
         parts.append(
             f"Questions to the model `{calls[0].model}`: {len(calls)}."
-            f" Answers that were refused by the checks: {refused}."
+            f" Without an answer that passed the checks: {refused}."
             f" It read {sum(call.input_tokens for call in calls):,} tokens and wrote"
             f" {sum(call.output_tokens for call in calls):,}, in"
             f" {sum(call.milliseconds for call in calls) / 1000:.1f} seconds."
