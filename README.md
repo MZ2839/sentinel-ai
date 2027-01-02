@@ -6,7 +6,7 @@ Sentinel AI investigates IT incidents in a small simulated company. It gathers e
 
 ![The page of one incident. A repair waits for a decision, with the exact action and target, above the diagnosis and the evidence that it cites.](docs/images/decision.png)
 
-*The picture is from the browser tests, where a prepared answer takes the place of the AI.*
+*The picture is from the browser tests, where a prepared answer takes the place of the AI, and recorded evidence is replayed as if it had just happened.*
 
 The company, its customers and its faults are simulated. That is deliberate: because every fault is injected, its true cause is known, so the accuracy of each diagnosis can be measured.
 

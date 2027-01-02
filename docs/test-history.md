@@ -2,6 +2,11 @@
 
 What was run, when, and what it found, newest first. Each entry describes the code of that day and is not changed later. [PROGRESS.md](../PROGRESS.md) has the current state.
 
+2 January 2027, a duration of days in the browser tests:
+
+- The README's picture said that an investigation took 136 hours, and its timeline said one second. The test server started it at the time of the recording and ended it at the real time. The platform itself uses one clock.
+- A new check of the duration failed in two browser tests before the fix. Afterwards all 7 browser tests and 644 unit tests passed. The tests that need a database were not run.
+
 2 January 2027, live repairs with the real model, through the page's own address:
 
 - **A paused worker, five of five**, each on its own copy of the company after 75 quiet minutes, with five different reports. The suggestion came 9 to 15 seconds after the report. An operator's approval was refused each time. Measurements resolved each incident 87 to 94 seconds after the report.
