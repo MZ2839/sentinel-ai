@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
@@ -109,6 +110,24 @@ def test_repeated_failures_are_blocked_whether_or_not_the_account_exists(
 
 
 @pytest.mark.usefixtures("user")
+@pytest.mark.parametrize("email", [EMAIL, "nobody@example.com"])
+def test_guessing_many_times_at_once_does_not_help(
+    session_factory: sessionmaker[Session], user: User, email: str
+) -> None:
+    def guess(_: int) -> type[Exception]:
+        with session_factory() as session:
+            try:
+                log_in(session, email, "wrong")
+            except (NotSignedInError, TooManyAttemptsError) as error:
+                return type(error)
+        raise AssertionError
+
+    with ThreadPoolExecutor(12) as pool:
+        results = list(pool.map(guess, range(24)))
+    assert results.count(NotSignedInError) == service.MAX_FAILED_LOGINS
+    assert results.count(TooManyAttemptsError) == 24 - service.MAX_FAILED_LOGINS
+
+
 def test_blocking_one_person_does_not_block_another(session: Session) -> None:
     create_user(session, "alex@example.com")
     fail_to_log_in(session, service.MAX_FAILED_LOGINS)
